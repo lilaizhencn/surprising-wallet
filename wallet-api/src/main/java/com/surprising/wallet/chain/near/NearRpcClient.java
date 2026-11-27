@@ -213,12 +213,12 @@ public class NearRpcClient {
                 }
                 if (response.statusCode() / 100 != 2) {
                     throw new IllegalStateException("NEAR HTTP " + response.statusCode()
-                            + ": " + abbreviate(response.body()));
+                            + ": " + ChainRpcNodeService.abbreviate(response.body()));
                 }
                 JsonNode json = objectMapper.readTree(response.body());
                 if (json.hasNonNull("error")) {
                     throw new IllegalStateException("NEAR RPC " + method + " failed: "
-                            + abbreviate(json.path("error").toString()));
+                            + ChainRpcNodeService.abbreviate(json.path("error").toString()));
                 }
                 return json.path("result");
             }
@@ -229,12 +229,6 @@ public class NearRpcClient {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("NEAR RPC interrupted for " + method, e);
         }
-    }
-    private static String abbreviate(String value) {
-        if (value == null || value.isBlank()) {
-            return "<empty>";
-        }
-        return value.length() <= 500 ? value : value.substring(0, 500) + "...";
     }
     static boolean isMissingAccountError(String message) {
         if (message == null || message.isBlank()) {

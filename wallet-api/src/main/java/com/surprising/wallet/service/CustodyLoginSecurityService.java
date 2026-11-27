@@ -48,7 +48,11 @@ public class CustodyLoginSecurityService {
         users.setLoginPolicy(id, email, totp);
         sessions.revokeByUser(actor.tenantId(), id);
         audit(actor.tenantId(), actor.actorId(), "SECURITY.LOGIN_POLICY_CHANGED", id, ip,
-                "{\"previousEmailRequired\":"+before.emailRequired()+",\"previousTotpRequired\":"+before.totpRequired()+",\"emailRequired\":"+email+",\"totpRequired\":"+totp+"}");
+                CustodyAuditRepository.json(java.util.Map.of(
+                        "previousEmailRequired", before.emailRequired(),
+                        "previousTotpRequired", before.totpRequired(),
+                        "emailRequired", email,
+                        "totpRequired", totp)));
         return view(target);
     }
 

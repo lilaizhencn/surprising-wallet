@@ -49,7 +49,7 @@ public class CustodyApiKeyService {
         ApiKeyRecord saved = keys.insert(
                 id, tenantId, keyId, normalizedName, crypto.encrypt(secret), actorId);
         audits.insert(UUID.randomUUID(), tenantId, ActorType.TENANT_USER.name(), actorId.toString(), "API_KEY.CREATE",
-                "API_KEY", id.toString(), sourceIp, "{\"keyId\":\"" + keyId + "\"}");
+                "API_KEY", id.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of("keyId", keyId)));
         return new CreatedApiKey(saved.id(), keyId, secret, saved.name(), saved.createdAt());
     }
 

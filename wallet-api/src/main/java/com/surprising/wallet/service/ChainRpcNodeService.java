@@ -268,6 +268,13 @@ public class ChainRpcNodeService {
             throw new IllegalStateException("RPC rate limit sleep interrupted", e);
         }
     }
+    /** 截断 RPC 错误响应体用于日志输出（最多 500 字符）。 */
+    public static String abbreviate(String value) {
+        if (value == null || value.isBlank()) {
+            return "<empty>";
+        }
+        return value.length() <= 500 ? value : value.substring(0, 500) + "...";
+    }
     private static String trim(String value) {
         return value == null ? "" : value.trim();
     }

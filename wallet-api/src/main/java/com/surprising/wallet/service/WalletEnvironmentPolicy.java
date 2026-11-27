@@ -1,4 +1,4 @@
-package com.surprising.wallet.config;
+package com.surprising.wallet.service;
 
 import java.util.Locale;
 import java.util.Set;

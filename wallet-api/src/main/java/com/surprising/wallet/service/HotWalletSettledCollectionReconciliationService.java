@@ -154,9 +154,10 @@ public class HotWalletSettledCollectionReconciliationService {
                     proof.receiptBlockHeight(),proof.receiptBlockHash(),proof.observedBlockHeight(),
                     proof.observedBlockHash())!=1)
                 throw new IllegalStateException("confirmed collection accounting raced");
-            audits.insert(UUID.randomUUID(),tenant,actorType,actorId,
-                    "HOT_WALLET.CONFIRMED_COLLECTION_ACCOUNTED","HOT_WALLET",walletId.toString(),
-                    sourceIp,"{\"collectionNo\":\""+reference+"\",\"txHash\":\""+proof.txHash()+"\"}");
+            audits.insert(UUID.randomUUID(), tenant, actorType, actorId,
+                    "HOT_WALLET.CONFIRMED_COLLECTION_ACCOUNTED", "HOT_WALLET", walletId.toString(),
+                    sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                            "collectionNo", reference, "txHash", proof.txHash())));
             return view(lockedWallet,collections.findInboundAccounting(tenant,wallet.chain(),reference,false).orElseThrow(),
                     true,proof);
         });

@@ -64,7 +64,7 @@ public class CustodySecurityService {
         }
         audits.insert(UUID.randomUUID(), principal.tenantId(), "TENANT_USER", principal.actorId().toString(),
                 "IP_ALLOWLIST.ENFORCEMENT_CHANGE", "TENANT", principal.tenantId().toString(),
-                sourceIp, "{\"enabled\":" + enabled + "}");
+                sourceIp, CustodyAuditRepository.json(java.util.Map.of("enabled", enabled)));
         return ipAllowlist(principal);
     }
 
@@ -88,7 +88,7 @@ public class CustodySecurityService {
                 principal.tenantId(), ruleId, normalizedLabel, normalizedCidr, principal.actorId());
         audits.insert(UUID.randomUUID(), principal.tenantId(), "TENANT_USER", principal.actorId().toString(),
                 "IP_ALLOWLIST.RULE_CREATE", "IP_RULE", ruleId.toString(), sourceIp,
-                "{\"cidr\":\"" + normalizedCidr + "\"}");
+                CustodyAuditRepository.json(java.util.Map.of("cidr", normalizedCidr)));
         return created;
     }
 

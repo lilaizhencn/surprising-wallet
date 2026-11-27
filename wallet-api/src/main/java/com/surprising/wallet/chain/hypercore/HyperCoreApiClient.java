@@ -80,7 +80,7 @@ public class HyperCoreApiClient {
                 }
                 if (response.statusCode() / 100 != 2) {
                     throw new IllegalStateException("HyperCore HTTP " + response.statusCode()
-                            + ": " + abbreviate(response.body()));
+                            + ": " + ChainRpcNodeService.abbreviate(response.body()));
                 }
                 return objectMapper.readTree(response.body());
             }
@@ -101,11 +101,5 @@ public class HyperCoreApiClient {
             value = value.substring(0, value.lastIndexOf('/'));
         }
         return value + path;
-    }
-    private static String abbreviate(String value) {
-        if (value == null || value.isBlank()) {
-            return "<empty>";
-        }
-        return value.length() <= 500 ? value : value.substring(0, 500) + "...";
     }
 }

@@ -221,7 +221,7 @@ public class TonCenterClient {
                 rpcNodeService.applyAuthHeaders(builder, node);
                 HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() / 100 != 2) {
-                    String message = "TON Center HTTP " + response.statusCode() + ": " + abbreviate(response.body());
+                    String message = "TON Center HTTP " + response.statusCode() + ": " + ChainRpcNodeService.abbreviate(response.body());
                     if (isRetryable(response.statusCode()) && attempt < attempts) {
                         lastFailure = new IllegalStateException(message);
                         Thread.sleep(1_500L * attempt);
@@ -231,7 +231,7 @@ public class TonCenterClient {
                 }
                 JsonNode root = objectMapper.readTree(response.body());
                 if (!root.path("ok").asBoolean(false)) {
-                    String message = "TON Center error: " + abbreviate(root.toString());
+                    String message = "TON Center error: " + ChainRpcNodeService.abbreviate(root.toString());
                     if (attempt < attempts && root.path("error").asText("").toLowerCase().contains("rate")) {
                         lastFailure = new IllegalStateException(message);
                         Thread.sleep(1_500L * attempt);
@@ -265,12 +265,6 @@ public class TonCenterClient {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("TON Center request interrupted", e);
         }
-    }
-    private static String abbreviate(String value) {
-        if (value == null || value.isBlank()) {
-            return "<empty>";
-        }
-        return value.length() <= 500 ? value : value.substring(0, 500) + "...";
     }
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);

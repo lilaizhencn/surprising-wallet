@@ -153,11 +153,13 @@ public class HotWalletSettledSpendReconciliationService {
                     proof.receiptBlockHeight(),proof.receiptBlockHash(),proof.observedBlockHeight(),
                     proof.observedBlockHash())!=1)
                 throw new IllegalStateException("confirmed withdrawal accounting raced");
-            audits.insert(UUID.randomUUID(),tenant,actorType,
-                    actorId,"HOT_WALLET.CONFIRMED_SPEND_ACCOUNTED","HOT_WALLET",
-                    walletId.toString(),sourceIp,"{\"orderNo\":\""+orderNo+"\",\"txHash\":\""
-                            +proof.txHash()+"\",\"receiptBlockHeight\":"+proof.receiptBlockHeight()
-                            +",\"observedBlockHeight\":"+proof.observedBlockHeight()+"}");
+            audits.insert(UUID.randomUUID(), tenant, actorType,
+                    actorId, "HOT_WALLET.CONFIRMED_SPEND_ACCOUNTED", "HOT_WALLET",
+                    walletId.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                            "orderNo", orderNo,
+                            "txHash", proof.txHash(),
+                            "receiptBlockHeight", proof.receiptBlockHeight(),
+                            "observedBlockHeight", proof.observedBlockHeight())));
             return view(reservations.findByOrder(tenant,wallet.chain(),orderNo).orElseThrow(),true);
         });
     }

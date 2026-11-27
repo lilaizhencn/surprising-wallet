@@ -162,7 +162,7 @@ public class CustodyGasService {
             var saved = findGasAccount(principal.tenantId(), chain).orElseThrow();
             if (inserted == 1) audits.insert(UUID.randomUUID(), principal.tenantId(), "TENANT_USER", principal.actorId().toString(),
                     "GAS_ACCOUNT.CREATE", "GAS_ACCOUNT", saved.id().toString(), sourceIp,
-                    "{\"chain\":\"" + chain + "\",\"nativeSymbol\":\"" + profile.getNativeSymbol() + "\"}");
+                    CustodyAuditRepository.json(Map.of("chain", chain, "nativeSymbol", profile.getNativeSymbol())));
             return toView(saved);
         });
     }
@@ -201,8 +201,7 @@ public class CustodyGasService {
                 "GAS_ACCOUNT",
                 gasAccountId.toString(),
                 sourceIp,
-                "{\"status\":\"" + status + "\",\"lowBalanceThreshold\":\""
-                        + threshold.toPlainString() + "\"}");
+                CustodyAuditRepository.json(Map.of("status", status, "lowBalanceThreshold", threshold.toPlainString())));
         return toView(saved);
     }
 

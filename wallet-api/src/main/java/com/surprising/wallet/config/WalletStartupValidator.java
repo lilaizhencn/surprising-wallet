@@ -10,6 +10,8 @@ import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
 import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
+import com.surprising.wallet.service.WalletEnvironmentPolicy;
+import com.surprising.wallet.service.WalletRpcPolicy;
 import com.surprising.wallet.service.WalletRuntimeConfigService;
 import java.util.List;
 import java.util.Locale;

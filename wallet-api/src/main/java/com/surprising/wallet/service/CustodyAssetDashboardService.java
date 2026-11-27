@@ -183,7 +183,9 @@ public class CustodyAssetDashboardService {
             throw new IllegalArgumentException("price observation time cannot be in the future");
         }
         var saved = prices.upsert(symbol, command.usdPrice(), source, observedAt);
-        audits.insert(UUID.randomUUID(), null, principal.actorType().name(), principal.actorId().toString(), "ASSET_PRICE.UPDATE", "ASSET_PRICE", symbol, sourceIp, "{\"assetSymbol\":\"" + symbol + "\",\"source\":\"" + source + "\"}");
+        audits.insert(UUID.randomUUID(), null, principal.actorType().name(), principal.actorId().toString(),
+                "ASSET_PRICE.UPDATE", "ASSET_PRICE", symbol, sourceIp,
+                CustodyAuditRepository.json(java.util.Map.of("assetSymbol", symbol, "source", source)));
         return saved;
     }
 

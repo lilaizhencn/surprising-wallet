@@ -66,9 +66,10 @@ public class HotWalletAggregateExposureService {
             throw new IllegalStateException("tenant chain closed before aggregate limit update");
         var value=new CustodyHotWalletExposureLimitRepository.Limit(principal.tenantId(),chain,asset,amount);
         if(limits.upsert(value)!=1)throw new IllegalStateException("aggregate hot wallet limit update failed");
-        audit.insert(UUID.randomUUID(),principal.tenantId(),principal.actorType().name(),
-                principal.actorId().toString(),"HOT_WALLET.AGGREGATE_LIMIT","CHAIN_ASSET",
-                chain+":"+asset,sourceIp,"{\"maximumActiveBalance\":\""+amount.toPlainString()+"\"}");
+        audit.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
+                principal.actorId().toString(), "HOT_WALLET.AGGREGATE_LIMIT", "CHAIN_ASSET",
+                chain + ":" + asset, sourceIp,
+                CustodyAuditRepository.json(java.util.Map.of("maximumActiveBalance", amount.toPlainString())));
         return value;
     }
 

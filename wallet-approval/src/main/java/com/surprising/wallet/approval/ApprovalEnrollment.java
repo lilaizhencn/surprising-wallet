@@ -15,22 +15,21 @@ import tools.jackson.databind.ObjectMapper;
 
 /** The credential file remains on the trusted approval host; no password command-line argument is accepted. */
 public final class ApprovalEnrollment {
+    private static final ObjectMapper JSON = new ObjectMapper();
     private ApprovalEnrollment() { }
     public static void enroll(Path file) throws Exception {
-        var json=new ObjectMapper();
-        var command=json.readValue(read(file),ApprovalEnrollmentService.Enrollment.class);
+        var command=JSON.readValue(read(file),ApprovalEnrollmentService.Enrollment.class);
         var data=new DriverManagerDataSource(required("APPROVAL_DB_URL"),required("APPROVAL_DB_USERNAME"),required("APPROVAL_DB_PASSWORD"));
         var jdbc=new JdbcTemplate(data);
-        var service=new ApprovalEnrollmentService(new ApprovalTenantRepository(jdbc),new ApprovalMemberRepository(jdbc),new ApprovalAuditRepository(jdbc,json));
+        var service=new ApprovalEnrollmentService(new ApprovalTenantRepository(jdbc),new ApprovalMemberRepository(jdbc),new ApprovalAuditRepository(jdbc,JSON));
         new TransactionTemplate(new DataSourceTransactionManager(data)).executeWithoutResult(status->service.enroll(command));
         System.out.println("Independent approval member enrolled: "+command.memberId());
     }
     public static void inviteAdministrator(Path file) throws Exception {
-        var json=new ObjectMapper();
-        var command=json.readValue(read(file),ApprovalEnrollmentService.AdminInvitation.class);
+        var command=JSON.readValue(read(file),ApprovalEnrollmentService.AdminInvitation.class);
         var data=new DriverManagerDataSource(required("APPROVAL_DB_URL"),required("APPROVAL_DB_USERNAME"),required("APPROVAL_DB_PASSWORD"));
         var jdbc=new JdbcTemplate(data);
-        var service=new ApprovalEnrollmentService(new ApprovalTenantRepository(jdbc),new ApprovalMemberRepository(jdbc),new ApprovalAuditRepository(jdbc,json));
+        var service=new ApprovalEnrollmentService(new ApprovalTenantRepository(jdbc),new ApprovalMemberRepository(jdbc),new ApprovalAuditRepository(jdbc,JSON));
         var activation=new TransactionTemplate(new DataSourceTransactionManager(data)).execute(status->service.inviteAdministrator(command));
         System.out.println(activation.token());
     }

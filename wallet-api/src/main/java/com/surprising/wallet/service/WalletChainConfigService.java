@@ -1,8 +1,6 @@
 package com.surprising.wallet.service;
 
 import com.surprising.wallet.common.chain.AccountChainProfile;
-import com.surprising.wallet.config.WalletEnvironmentPolicy;
-import com.surprising.wallet.config.WalletRpcPolicy;
 import com.surprising.wallet.common.chain.EvmFeeModel;
 import com.surprising.wallet.common.chain.EvmGasPolicy;
 import org.springframework.beans.factory.annotation.Value;

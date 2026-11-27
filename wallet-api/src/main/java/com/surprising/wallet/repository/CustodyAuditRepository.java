@@ -2,6 +2,7 @@ package com.surprising.wallet.repository;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -10,8 +11,14 @@ import java.util.UUID;
 /** custody_audit_log 单表仓储。 */
 @Repository
 public class CustodyAuditRepository {
+    private static final ObjectMapper JSON = new ObjectMapper();
     /** JDBC 模板。 */
     private final JdbcTemplate jdbc;
+
+    /** 安全序列化审计详情为 JSON 字符串，避免手工字符串拼接导致的转义或注入问题。 */
+    public static String json(Map<String, ?> details) {
+        return JSON.writeValueAsString(details == null ? Map.of() : details);
+    }
 
     /** 构造审计日志仓储。 */
     public CustodyAuditRepository(JdbcTemplate jdbc) {

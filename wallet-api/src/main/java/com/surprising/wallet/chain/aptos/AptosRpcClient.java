@@ -367,7 +367,7 @@ public class AptosRpcClient {
                 }
                 if (response.statusCode() / 100 != 2) {
                     throw new IllegalStateException("Aptos HTTP " + response.statusCode()
-                            + ": " + abbreviate(response.body()));
+                            + ": " + ChainRpcNodeService.abbreviate(response.body()));
                 }
                 if (response.body() == null || response.body().isBlank()) {
                     return objectMapper.createObjectNode();
@@ -412,16 +412,6 @@ public class AptosRpcClient {
      */
     private static String trim(String value) {
         return value == null ? "" : value.replaceAll("/+$", "");
-    }
-
-    /**
-     * 截断字符串用于错误日志（最多 500 字符）。
-     */
-    private static String abbreviate(String value) {
-        if (value == null || value.isBlank()) {
-            return "<empty>";
-        }
-        return value.length() <= 500 ? value : value.substring(0, 500) + "...";
     }
 
     /**

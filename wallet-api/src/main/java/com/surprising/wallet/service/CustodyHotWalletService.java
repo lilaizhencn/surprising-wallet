@@ -148,7 +148,7 @@ public class CustodyHotWalletService {
             }
             audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
                     principal.actorId().toString(), "HOT_WALLET.STANDBY_CREATE", "HOT_WALLET",
-                    id.toString(), sourceIp, "{\"chain\":\"" + chain + "\"}");
+                    id.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of("chain", chain)));
             return toView(principal.tenantId(), wallets.find(principal.tenantId(), id).orElseThrow());
         });
     }
@@ -272,9 +272,10 @@ public class CustodyHotWalletService {
             }
             if(wallets.activate(principal.tenantId(),walletId,current.mpcKeyId(),command.routePriority())!=1)
                 throw new IllegalStateException("hot wallet activation raced");
-            audits.insert(UUID.randomUUID(),principal.tenantId(),principal.actorType().name(),
-                    principal.actorId().toString(),"HOT_WALLET.ACTIVATE","HOT_WALLET",walletId.toString(),
-                    sourceIp,"{\"chain\":\""+current.chain()+"\",\"routePriority\":"+command.routePriority()+"}");
+            audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
+                    principal.actorId().toString(), "HOT_WALLET.ACTIVATE", "HOT_WALLET", walletId.toString(),
+                    sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                            "chain", current.chain(), "routePriority", command.routePriority())));
             return toView(principal.tenantId(),wallets.find(principal.tenantId(),walletId).orElseThrow());
         });
     }
@@ -426,9 +427,10 @@ public class CustodyHotWalletService {
                     result.observedAt(),result.networkIdentity(),result.accountCodeState(),
                     result.delegatedTo(),result.observedBlockHash()));
         }
-        audits.insert(UUID.randomUUID(),principal.tenantId(),principal.actorType().name(),
-                principal.actorId().toString(),"HOT_WALLET.INCIDENT_INVENTORY","HOT_WALLET",
-                walletId.toString(),sourceIp,"{\"chain\":\""+wallet.chain()+"\",\"assetCount\":"+observed.size()+"}");
+        audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
+                principal.actorId().toString(), "HOT_WALLET.INCIDENT_INVENTORY", "HOT_WALLET",
+                walletId.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                        "chain", wallet.chain(), "assetCount", observed.size())));
         // The payout delegate requires the original EOA signature and no independently
         // installed recovery authority exists for these wallets. Quarantine permanently
         // disables our MPC key, so inventory must never imply an executable sweep.
@@ -464,10 +466,10 @@ public class CustodyHotWalletService {
         if("QUARANTINED".equals(current.status()))return current;
         if(wallets.quarantine(principal.tenantId(),walletId,principal.actorId(),Instant.now(),explanation)!=1)
             throw new IllegalStateException("hot wallet cannot be quarantined");
-        audits.insert(UUID.randomUUID(),principal.tenantId(),principal.actorType().name(),
-                principal.actorId().toString(),"HOT_WALLET.QUARANTINE","HOT_WALLET",
-                walletId.toString(),sourceIp,"{\"chain\":\""+current.chain()+"\",\"reason\":"
-                        +tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(explanation)+"}");
+        audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
+                principal.actorId().toString(), "HOT_WALLET.QUARANTINE", "HOT_WALLET",
+                walletId.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                        "chain", current.chain(), "reason", explanation)));
         return wallets.find(principal.tenantId(),walletId).orElseThrow();
     }
 
@@ -512,7 +514,7 @@ public class CustodyHotWalletService {
                 }
                 audits.insert(UUID.randomUUID(), wallet.tenantId(), "SYSTEM", "security-fence",
                         "HOT_WALLET.FENCE_CONFIRMED", "HOT_WALLET", wallet.id().toString(),
-                        null, "{\"descriptorHash\":\"" + event.hash() + "\"}");
+                        null, CustodyAuditRepository.json(java.util.Map.of("descriptorHash", event.hash())));
             }
         });
     }
@@ -542,7 +544,7 @@ public class CustodyHotWalletService {
                 wallet.chain(), asset, target, maximum, single, day));
         audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
                 principal.actorId().toString(), "HOT_WALLET.POLICY_SET", "HOT_WALLET", walletId.toString(),
-                sourceIp, "{\"assetSymbol\":\"" + asset + "\"}");
+                sourceIp, CustodyAuditRepository.json(java.util.Map.of("assetSymbol", asset)));
         return toView(principal.tenantId(), wallet);
     }
 

@@ -66,7 +66,7 @@ public class CustodyTenantChainService {
                 principal.actorId().toString(),
                 enabled ? "TENANT_CHAIN.OPEN" : "TENANT_CHAIN.CLOSE",
                 "TENANT_CHAIN", chain, sourceIp,
-                "{\"chain\":\"" + chain + "\",\"status\":\"" + status + "\"}");
+                CustodyAuditRepository.json(java.util.Map.of("chain", chain, "status", status)));
         return listForTenant(principal.tenantId()).stream()
                 .filter(row -> row.chain().equals(chain)).findFirst()
                 .orElseThrow(() -> new IllegalStateException("tenant chain status was not persisted"));
@@ -104,9 +104,8 @@ public class CustodyTenantChainService {
         if (changed != 1) {
             throw new IllegalArgumentException("tenant chain is not configured");
         }
-        String details = "{\"chain\":\"" + chain + "\",\"paused\":" + paused
-                + ",\"reason\":" + tools.jackson.databind.json.JsonMapper.builder().build()
-                .writeValueAsString(explanation) + "}";
+        String details = CustodyAuditRepository.json(java.util.Map.of(
+                "chain", chain, "paused", paused, "reason", explanation));
         audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
                 principal.actorId().toString(), paused ? "WITHDRAWAL.EMERGENCY_PAUSE" : "WITHDRAWAL.RESUME",
                 "TENANT_CHAIN", chain, sourceIp, details);

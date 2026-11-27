@@ -122,10 +122,10 @@ public class HotWalletInventoryService {
             return;
         }
         try {
-            audits.insert(UUID.randomUUID(),tenantId,"SYSTEM",
-                    "independent-inventory-poller","HOT_WALLET.INVENTORY_INVALIDATED",
-                    "HOT_WALLET",walletId.toString(),null,
-                    "{\"assetSymbol\":\""+assetSymbol+"\"}");
+            audits.insert(UUID.randomUUID(), tenantId, "SYSTEM",
+                    "independent-inventory-poller", "HOT_WALLET.INVENTORY_INVALIDATED",
+                    "HOT_WALLET", walletId.toString(), null,
+                    CustodyAuditRepository.json(java.util.Map.of("assetSymbol", assetSymbol)));
         } catch(RuntimeException auditFailure) {
             LOG.error("Hot wallet inventory invalidated but audit failed: tenant={}, wallet={}, asset={}",
                     tenantId,walletId,assetSymbol,auditFailure);
@@ -190,10 +190,12 @@ public class HotWalletInventoryService {
                 throw new IllegalStateException("hot wallet or asset policy changed during inventory observation");
             if(observations.record(row)!=1)
                 throw new IllegalStateException("older inventory observation cannot replace newer chain evidence");
-            if(!"SYSTEM".equals(actorType))audits.insert(UUID.randomUUID(),tenantId,actorType,
-                    actorId,"HOT_WALLET.INVENTORY_OBSERVED","HOT_WALLET",
-                    walletId.toString(),sourceIp,"{\"assetSymbol\":\""+asset+"\",\"availableAtomic\":\""
-                            +observed.availableAtomic()+"\",\"collectionRuleId\":\""+observed.collectionRuleId()+"\"}");
+            if (!"SYSTEM".equals(actorType)) audits.insert(UUID.randomUUID(), tenantId, actorType,
+                    actorId, "HOT_WALLET.INVENTORY_OBSERVED", "HOT_WALLET",
+                    walletId.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                            "assetSymbol", asset,
+                            "availableAtomic", observed.availableAtomic().toString(),
+                            "collectionRuleId", observed.collectionRuleId().toString())));
         });
         var balance=new BigDecimal(observed.availableAtomic()).movePointLeft(observed.decimals());
         var nativeBalance=new BigDecimal(observed.nativeAtomic()).movePointLeft(observed.nativeDecimals());

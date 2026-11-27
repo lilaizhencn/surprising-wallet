@@ -7,7 +7,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.surprising.wallet.config.WalletRpcPolicy;
+import com.surprising.wallet.service.WalletRpcPolicy;
 
 /**
  * 验证 {@code WalletRpcPolicyTest} 覆盖的业务流程、边界条件和异常行为。

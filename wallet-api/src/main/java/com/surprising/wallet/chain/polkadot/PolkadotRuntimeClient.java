@@ -203,12 +203,12 @@ public class PolkadotRuntimeClient {
                 }
                 if (response.statusCode() / 100 != 2) {
                     throw new IllegalStateException("Polkadot runtime HTTP " + response.statusCode()
-                            + ": " + abbreviate(response.body()));
+                            + ": " + ChainRpcNodeService.abbreviate(response.body()));
                 }
                 JsonNode json = objectMapper.readTree(response.body());
                 if (!json.path("ok").asBoolean(false)) {
                     throw new IllegalStateException("Polkadot runtime failed: "
-                            + abbreviate(json.path("error").asText(json.toString())));
+                            + ChainRpcNodeService.abbreviate(json.path("error").asText(json.toString())));
                 }
                 return json.path("result");
             }
@@ -250,12 +250,6 @@ public class PolkadotRuntimeClient {
     }
     private static String trim(String value) {
         return value == null ? "" : value.trim();
-    }
-    private static String abbreviate(String value) {
-        if (value == null || value.isBlank()) {
-            return "<empty>";
-        }
-        return value.length() <= 500 ? value : value.substring(0, 500) + "...";
     }
 
     public record TransferEvent(String txHash, String fromAddress, String toAddress,

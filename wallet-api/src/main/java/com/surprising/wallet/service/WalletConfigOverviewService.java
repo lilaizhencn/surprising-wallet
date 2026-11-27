@@ -7,7 +7,6 @@ import com.surprising.wallet.chain.model.TokenConfiguration;
 import com.surprising.wallet.repository.ChainRpcNodeRepository.Overview;
 import com.surprising.wallet.service.WalletRuntimeConfigService.GlobalSwitches;
 import static com.surprising.wallet.service.WalletRuntimeConfigService.*;
-import com.surprising.wallet.config.WalletEnvironmentPolicy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
