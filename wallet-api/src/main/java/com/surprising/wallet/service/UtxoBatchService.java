@@ -130,7 +130,7 @@ public class UtxoBatchService {
             if (collectionEnabled) {
                 collectBtc(currency);
             }
-        } catch (Throwable e) {
+        } catch (Exception e) {
             log.error("UTXO批处理扫描数据,构建交易,发送到pgmq队列出现异常 币种id:{}", currency.getName(), e);
             throw new IllegalStateException("UTXO batch transaction rolled back", e);
         }

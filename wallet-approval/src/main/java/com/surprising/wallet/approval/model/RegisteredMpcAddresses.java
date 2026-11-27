@@ -1,6 +1,5 @@
-package com.surprising.wallet.approval.chain;
+package com.surprising.wallet.approval.model;
 
-import com.surprising.wallet.approval.model.RegisteredMpcKey;
 import com.surprising.wallet.common.approval.ApprovalAssetSnapshot;
 import com.surprising.wallet.common.chain.ChainType;
 import com.surprising.wallet.sdk.signing.*;

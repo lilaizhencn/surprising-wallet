@@ -198,13 +198,14 @@ public class BitcoinLikeChainRuntime {
                 String hash = command(chainType).sendRawTransaction(raw);
                 if (!expectedTxId.equals(hash)) throw new IllegalStateException("RPC transaction hash mismatch");
                 return expectedTxId;
-            } catch (Throwable broadcastError) {
+            } catch (Exception broadcastError) {
                 if (transactionExists(chainType, expectedTxId)) {
                     return expectedTxId;
                 }
                 throw broadcastError;
             }
-        } catch (Throwable e) {
+        } catch (Exception e) {
+            log.warn("Bitcoin-like broadcast failed: chain={} txId={} reason={}", chainType, expectedTxId, e.getMessage());
             return "";
         }
     }
@@ -303,7 +304,7 @@ public class BitcoinLikeChainRuntime {
     private boolean transactionExists(ChainType chainType, String txId) {
         try {
             return getRawTransaction(chainType, txId) != null;
-        } catch (Throwable ignored) {
+        } catch (Exception ignored) {
             return false;
         }
     }

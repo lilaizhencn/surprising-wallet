@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
-import com.surprising.wallet.common.approval.ApprovalKeyQuarantine;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import tools.jackson.databind.JsonNode;
@@ -126,10 +125,12 @@ public final class MpcClient implements AutoCloseable {
     }
 
     /** Durable one-way fence on this holder; repeating the original event is safe. */
-    public QuarantineReceipt quarantineKey(ApprovalKeyQuarantine event) {
-        Objects.requireNonNull(event, "key quarantine event is required");
-        var body = Map.of("tenantId", event.tenantId().toString(), "keyId", event.keyId().toString(),
-                "descriptorHash", event.hash());
+    public QuarantineReceipt quarantineKey(UUID tenantId, UUID keyId, String descriptorHash) {
+        Objects.requireNonNull(tenantId, "tenantId is required");
+        Objects.requireNonNull(keyId, "keyId is required");
+        Objects.requireNonNull(descriptorHash, "descriptorHash is required");
+        var body = Map.of("tenantId", tenantId.toString(), "keyId", keyId.toString(),
+                "descriptorHash", descriptorHash);
         try {
             var request = HttpRequest.newBuilder(node.endpoint().resolve("/v1/key-quarantines"))
                     .timeout(timeout).header("Content-Type", "application/json")
@@ -138,8 +139,8 @@ public final class MpcClient implements AutoCloseable {
                     HttpResponse.BodyHandlers.ofByteArray(), 4096));
             if (response.statusCode() != 200) throw new CallException("MPC holder rejected key quarantine", null);
             var receipt = json.readValue(response.body(), QuarantineReceipt.class);
-            require(receipt.quarantined() && event.tenantId().equals(receipt.tenantId())
-                    && event.keyId().equals(receipt.keyId()) && event.hash().equals(receipt.descriptorHash())
+            require(receipt.quarantined() && tenantId.equals(receipt.tenantId())
+                    && keyId.equals(receipt.keyId()) && descriptorHash.equals(receipt.descriptorHash())
                     && node.partyId().equals(receipt.partyId()), "MPC holder quarantine receipt differs");
             return receipt;
         } catch (InterruptedException interrupted) {

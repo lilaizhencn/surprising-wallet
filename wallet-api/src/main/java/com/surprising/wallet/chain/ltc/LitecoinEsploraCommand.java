@@ -206,6 +206,9 @@ public class LitecoinEsploraCommand implements BtcLikeCommand {
             client.setReadTimeoutMillis(120_000);
             return client.invoke(method, params, responseType);
         } catch (Throwable e) {
+            if (e instanceof Error error) {
+                throw error;
+            }
             if (e instanceof RuntimeException runtimeException) {
                 throw runtimeException;
             }

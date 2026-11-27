@@ -5,7 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import com.surprising.wallet.common.chain.ChainType;
 import com.surprising.wallet.common.chain.DepositEvent;
 import com.surprising.wallet.config.custody.CustodyJacksonConfiguration;
-import com.surprising.wallet.job.custody.CustodyWebhookDispatcher;
+import com.surprising.wallet.job.custody.CustodyWebhookDispatchJob;
 import com.surprising.wallet.job.custody.CustodyWithdrawalReconciliationJob;
 import com.surprising.wallet.model.CustodySecurityProperties;
 import com.surprising.wallet.model.CustodyWebhookRetryPolicy;
@@ -155,9 +155,9 @@ class CustodyMultiChainLoadIntegrationTest {
 
             CustodyWebhookService webhooks = com.surprising.wallet.testutil.CustodyTestSupport.webhooks(
                     jdbc, crypto, objectMapper, http);
-            List<CustodyWebhookDispatcher> dispatchers = new ArrayList<>();
+            List<CustodyWebhookDispatchJob> dispatchers = new ArrayList<>();
             for (int worker = 0; worker < webhookWorkers; worker++) {
-                dispatchers.add(new CustodyWebhookDispatcher(
+                dispatchers.add(new CustodyWebhookDispatchJob(
                         new CustodyWebhookDispatchService(
                                 webhooks, crypto, http, new CustodyWebhookRetryPolicy(), Runnable::run)));
             }
@@ -347,7 +347,7 @@ class CustodyMultiChainLoadIntegrationTest {
      * 验证 {@code drainDueWebhooks} 对应的测试场景，明确输入、预期结果和异常边界。
      */
     private static void drainDueWebhooks(JdbcTemplate jdbc,
-                                         List<CustodyWebhookDispatcher> dispatchers,
+                                         List<CustodyWebhookDispatchJob> dispatchers,
                                          int concurrency) throws Exception {
         int rounds = 0;
         while (count(jdbc, """

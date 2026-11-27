@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class BroadCastSignedTxJob {
+public class BroadcastSignedTxJob {
     private final WithdrawalQueueService service;
     @Scheduled(scheduler = "withdrawTaskScheduler", fixedDelay = 1000)
     public void run() { service.broadcast(); }

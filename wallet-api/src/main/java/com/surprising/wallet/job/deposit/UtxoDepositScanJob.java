@@ -56,7 +56,7 @@ public class UtxoDepositScanJob {
             }
             try {
                 depositScanService.scan(chain);
-            } catch (Throwable e) {
+            } catch (Exception e) {
                 log.error("UTXO scan failed for chain {}: {}", chain, e.getMessage(), e);
             } finally {
                 nextScanAtMillis.put(

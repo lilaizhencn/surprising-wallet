@@ -1,8 +1,8 @@
 package com.surprising.wallet.repository;
 
 import com.surprising.wallet.chain.model.MoneroTransactionRecord;
-import com.surprising.wallet.chain.monero.MoneroSignedPayment;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -28,11 +28,11 @@ public class MoneroTransactionRepository {
     public boolean hasPendingSender(UUID tenant,String sender) {
         return !jdbc.queryForList("select 1 from monero_transaction where tenant_id=? and sender=? and status<>'CONFIRMED' limit 1",Integer.class,tenant,sender).isEmpty();
     }
-    public int bindSigned(UUID tenant,UUID request,MoneroSignedPayment selected) {
+    public int bindSigned(UUID tenant, UUID request, String txHash, UUID signSessionId, String artifactHash, BigInteger feeAtomic) {
         return jdbc.update("""
                 update monero_transaction set tx_hash=?,selected_attempt_id=?,artifact_hash=?,fee_atomic=?,status='PREPARED',updated_at=now()
                  where tenant_id=? and request_id=? and status='SIGNING' and tx_hash is null
-                """,selected.transactionHash(),selected.signSessionId(),selected.artifactHash(),new BigDecimal(selected.feeAtomic()),tenant,request);
+                """, txHash, signSessionId, artifactHash, new BigDecimal(feeAtomic), tenant, request);
     }
     public int markSubmitted(UUID tenant,UUID request) {
         return jdbc.update("update monero_transaction set status='SENT',updated_at=now() where tenant_id=? and request_id=? and status='PREPARED'",tenant,request);

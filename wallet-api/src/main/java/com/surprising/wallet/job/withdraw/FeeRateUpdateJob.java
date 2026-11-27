@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class FeeRateUpdater {
+public class FeeRateUpdateJob {
     private final FeeRateUpdateService service;
     @Scheduled(scheduler = "withdrawTaskScheduler", cron = "0 */2 * * * ?")
     public void updateFeeRate() { service.updateFeeRate(); }

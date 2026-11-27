@@ -47,20 +47,20 @@ class CustodyHotWalletFenceDeliveryTest {
                 mock(com.surprising.wallet.repository.WalletMpcKeyRepository.class),
                 mock(HotWalletAggregateExposureService.class),manager);
 
-        doThrow(new MpcClient.CallException("offline", null)).when(second).quarantineKey(any());
+        doThrow(new MpcClient.CallException("offline", null)).when(second).quarantineKey(any(), any(), any());
         service.reconcilePendingQuarantines();
-        verify(first).quarantineKey(any());
-        verify(second).quarantineKey(any());
-        verify(third).quarantineKey(any());
+        verify(first).quarantineKey(any(), any(), any());
+        verify(second).quarantineKey(any(), any(), any());
+        verify(third).quarantineKey(any(), any(), any());
         verifyNoInteractions(approval);
         verify(rows, never()).confirmQuarantineFence(any(), any(), any(), any());
 
         reset(first, second, third);
         service.reconcilePendingQuarantines();
         var event = new ApprovalKeyQuarantine(tenant, key, actor, at, "suspected key compromise");
-        verify(first).quarantineKey(event);
-        verify(second).quarantineKey(event);
-        verify(third).quarantineKey(event);
+        verify(first).quarantineKey(event.tenantId(), event.keyId(), event.hash());
+        verify(second).quarantineKey(event.tenantId(), event.keyId(), event.hash());
+        verify(third).quarantineKey(event.tenantId(), event.keyId(), event.hash());
         verify(approval).quarantineKey(event);
         verify(rows).confirmQuarantineFence(tenant, walletId, actor, at);
         assertEquals(1, mockingDetails(approval).getInvocations().size());

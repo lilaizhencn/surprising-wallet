@@ -17,13 +17,13 @@ import com.surprising.wallet.service.CustodyWebhookDispatchService;
  * @author atomex
  */
 @Component
-public class CustodyWebhookDispatcher {
+public class CustodyWebhookDispatchJob {
     /** 仓储：负责领取/标记 webhook 投递任务。 */
     private final CustodyWebhookDispatchService dispatcher;
     /** 防并发开关。 */
     private final AtomicBoolean running = new AtomicBoolean();
 
-    public CustodyWebhookDispatcher(CustodyWebhookDispatchService dispatcher) {
+    public CustodyWebhookDispatchJob(CustodyWebhookDispatchService dispatcher) {
         this.dispatcher = dispatcher;
     }
 

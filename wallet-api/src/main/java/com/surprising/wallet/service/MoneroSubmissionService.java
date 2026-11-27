@@ -107,7 +107,9 @@ public class MoneroSubmissionService {
             validate(op,owner,payload(request));var selected=signing.selectedMonero(op.tenantId(),requestId);var row=transactions.find(op.tenantId(),requestId).orElseThrow();
             if(row.txHash()!=null){validateSelection(row,selected);require(owner==null || selected.transactionHash().equals(owner.hash()),"Monero selected business hash changed");return selected;}
             require(owner==null || Set.of("SIGNING","BROADCAST_UNKNOWN").contains(owner.state()),"Monero business cannot bind a native selection");
-            require(transactions.bindSigned(op.tenantId(),requestId,selected)==1,"Monero original artifact selection raced");
+            require(transactions.bindSigned(op.tenantId(), requestId, selected.transactionHash(),
+                    selected.signSessionId(), selected.artifactHash(), selected.feeAtomic()) == 1,
+                    "Monero original artifact selection raced");
             if(owner!=null)require((op.kind()==Kind.WITHDRAWAL?orders.bindPrepared(op.tenantId(),CHAIN,op.reference(),selected.transactionHash())
                     :collections.bindPrepared(op.tenantId(),CHAIN,op.reference(),selected.transactionHash()))==1,"Monero original business hash binding raced");
             return selected;

@@ -180,6 +180,7 @@ public class XrpTransactionService {
             if(result==null)throw new IllegalStateException("XRPL address preparation is already running");
             return (DepositPreparation)result;
         } catch(RuntimeException error) {throw error;}
+        catch(Error error) {throw error;}
         catch(Throwable error) {throw new IllegalStateException("XRPL preparation interrupted",error);}
     }
     private DepositPreparation prepareIssuedCurrency(ChainAddressRecord target,String symbol) {

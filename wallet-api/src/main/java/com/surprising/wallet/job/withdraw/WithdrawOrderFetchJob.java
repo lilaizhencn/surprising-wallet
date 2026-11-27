@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class GetWithdrawRecordJob {
+public class WithdrawOrderFetchJob {
     private final WithdrawalQueueService service;
     @Scheduled(scheduler = "withdrawTaskScheduler", fixedDelay = 1000)
     public void run() { service.withdraw(); }

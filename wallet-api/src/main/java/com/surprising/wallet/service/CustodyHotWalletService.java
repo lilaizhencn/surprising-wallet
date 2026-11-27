@@ -491,7 +491,7 @@ public class CustodyHotWalletService {
         RuntimeException holderFailure = null;
         for (var holder : nodes.clients()) {
             try {
-                holder.quarantineKey(event);
+                holder.quarantineKey(event.tenantId(), event.keyId(), event.hash());
             } catch (RuntimeException failure) {
                 if (Thread.currentThread().isInterrupted()) throw failure;
                 if (holderFailure == null) holderFailure = failure;

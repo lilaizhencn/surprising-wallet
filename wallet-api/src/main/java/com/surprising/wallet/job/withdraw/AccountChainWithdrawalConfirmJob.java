@@ -1,4 +1,4 @@
-package com.surprising.wallet.job.collection;
+package com.surprising.wallet.job.withdraw;
 
 import com.surprising.wallet.service.AccountChainWorkflowService;
 import lombok.RequiredArgsConstructor;

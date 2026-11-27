@@ -104,6 +104,9 @@ abstract class DbBtcLikeJsonRpcCommand implements BtcLikeCommand {
                 }
                 return result;
             } catch (Throwable e) {
+                if (e instanceof Error error) {
+                    throw error;
+                }
                 if (e instanceof RuntimeException runtimeException) {
                     throw runtimeException;
                 }

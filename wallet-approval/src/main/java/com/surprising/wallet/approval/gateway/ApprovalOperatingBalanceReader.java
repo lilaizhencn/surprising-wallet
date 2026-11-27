@@ -1,6 +1,6 @@
 package com.surprising.wallet.approval.gateway;
 
-import com.surprising.wallet.approval.chain.RegisteredMpcAddresses;
+import com.surprising.wallet.approval.model.RegisteredMpcAddresses;
 import com.surprising.wallet.approval.model.RegisteredMpcKey;
 import com.surprising.wallet.common.approval.ApprovalAssetSnapshot;
 import com.surprising.wallet.common.chain.ChainType;

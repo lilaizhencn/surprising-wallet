@@ -2,6 +2,7 @@ package com.surprising.wallet.approval.chain;
 
 import static com.surprising.wallet.approval.chain.WithdrawalWireChecks.*;
 import com.surprising.wallet.approval.gateway.ApprovalChainRpcClient;
+import com.surprising.wallet.approval.model.RegisteredMpcAddresses;
 import com.surprising.wallet.approval.model.RegisteredMpcKey;
 import com.surprising.wallet.common.approval.*;
 import com.surprising.wallet.common.signing.*;

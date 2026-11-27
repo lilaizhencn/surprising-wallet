@@ -3,6 +3,7 @@ package com.surprising.wallet.approval.service;
 import com.surprising.wallet.approval.chain.*;
 import com.surprising.wallet.approval.config.ApprovalAutomationProperties;
 import com.surprising.wallet.approval.config.ApprovalAutomationProperties.Rule;
+import com.surprising.wallet.approval.model.RegisteredMpcAddresses;
 import com.surprising.wallet.approval.model.RegisteredMpcKey;
 import com.surprising.wallet.approval.repository.*;
 import com.surprising.wallet.common.approval.*;
