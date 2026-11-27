@@ -446,17 +446,6 @@ public class WithdrawalOrderRepository {
                 """, error, tenantId, id);
     }
 
-    /** 按租户和状态查询提现订单。 */
-    private List<WithdrawalOrderRecord> listByTenantAndStatuses(UUID tenantId, String chain,
-                                                                 String assetSymbol, int limit) {
-        return jdbc.query("""
-                select id, tenant_id, order_no, user_id, chain, asset_symbol, from_address, debit_account_id,
-                       to_address, amount, fee, tx_hash, status, error_message, created_at, updated_at
-                  from withdrawal_order
-                 where tenant_id = ? and chain = ? and asset_symbol = ?
-                   and status in ('FROZEN', 'RETRYING') order by id limit ?
-                """, (rs, rowNum) -> map(rs), tenantId, chain, assetSymbol, limit);
-    }
     /** 映射提现订单。 */
     private static WithdrawalOrderRecord map(ResultSet rs) throws SQLException {
         return WithdrawalOrderRecord.builder().id(rs.getLong("id"))

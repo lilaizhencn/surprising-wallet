@@ -79,7 +79,11 @@ public class CustodyHotWalletService {
         this.audits = audits;
         this.approval = approval;
         this.nodes = nodes;
-        this.inventory=inventory;this.observations=observations;this.chainRows=chainRows;this.keys=keys;this.aggregate=aggregate;
+        this.inventory = inventory;
+        this.observations = observations;
+        this.chainRows = chainRows;
+        this.keys = keys;
+        this.aggregate = aggregate;
         this.transaction = new TransactionTemplate(manager);
     }
 
@@ -212,230 +216,282 @@ public class CustodyHotWalletService {
 
     /** Reads independent rules and actual inventory before a short atomic route transition. */
     public WalletView activate(CustodyPrincipal principal, UUID walletId, ActivateCommand command, String sourceIp) {
-        requireTenantAdmin(principal,"chains:write");
-        requireScope(principal,"chains:read");
-        requireScope(principal,"assets:read");
-        if(TransactionSynchronizationManager.isActualTransactionActive())
+        requireTenantAdmin(principal, "chains:write");
+        requireScope(principal, "chains:read");
+        requireScope(principal, "assets:read");
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("hot wallet activation requires committed independent checks");
-        if(command==null || command.routePriority()<0 || command.routePriority()>1_000_000)
+        }
+        if (command == null || command.routePriority() < 0 || command.routePriority() > 1_000_000) {
             throw new IllegalArgumentException("hot wallet route priority must be 0 to 1000000");
-        var original=wallets.find(principal.tenantId(),walletId)
-                .orElseThrow(()->new IllegalArgumentException("hot wallet not found"));
-        if(!"STANDBY".equals(original.status()))
+        }
+        var original = wallets.find(principal.tenantId(), walletId)
+                .orElseThrow(() -> new IllegalArgumentException("hot wallet not found"));
+        if (!"STANDBY".equals(original.status())) {
             throw new IllegalStateException("only a standby hot wallet may be activated");
-        var chainType=ChainType.valueOf(original.chain());
-        if(chainType.isUtxo() || chainType==ChainType.XMR)
+        }
+        var chainType = ChainType.valueOf(original.chain());
+        if (chainType.isUtxo() || chainType == ChainType.XMR) {
             throw new IllegalStateException("this chain requires native inventory and payout routing before activation");
-        var configured=policies.list(principal.tenantId(),walletId);
-        var preflight=collectionRulePreflight(principal,walletId);
-        for(var policy:configured)inventory.refresh(principal,walletId,policy.assetSymbol(),sourceIp);
-        return transaction.execute(status->{
-            if(!chainRows.lockForHotWalletActivation(principal.tenantId(),original.chain()))
+        }
+        var configured = policies.list(principal.tenantId(), walletId);
+        var preflight = collectionRulePreflight(principal, walletId);
+        for (var policy : configured) {
+            inventory.refresh(principal, walletId, policy.assetSymbol(), sourceIp);
+        }
+        return transaction.execute(status -> {
+            if (!chainRows.lockForHotWalletActivation(principal.tenantId(), original.chain())) {
                 throw new IllegalStateException("tenant chain closed before hot wallet activation");
-            var current=wallets.lock(principal.tenantId(),walletId).orElseThrow();
-            if(!"STANDBY".equals(current.status()) || !current.updatedAt().equals(original.updatedAt())
+            }
+            var current = wallets.lock(principal.tenantId(), walletId).orElseThrow();
+            if (!"STANDBY".equals(current.status()) || !current.updatedAt().equals(original.updatedAt())
                     || !current.mpcKeyId().equals(original.mpcKeyId())
-                    || !policies.list(principal.tenantId(),walletId).equals(configured))
+                    || !policies.list(principal.tenantId(), walletId).equals(configured)) {
                 throw new IllegalStateException("standby wallet or policy changed before route activation");
-            var enabled=assets.listActiveByChain(current.chain()).stream()
-                    .map(row->row.getSymbol().toUpperCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
-            var covered=configured.stream().map(CustodyHotWalletAssetPolicyRepository.Policy::assetSymbol)
+            }
+            var enabled = assets.listActiveByChain(current.chain()).stream()
+                    .map(row -> row.getSymbol().toUpperCase(Locale.ROOT))
                     .collect(java.util.stream.Collectors.toSet());
-            if(enabled.isEmpty() || !enabled.equals(covered) || configured.size()!=covered.size()
-                    || preflight.independentPolicies().size()!=configured.size())
+            var covered = configured.stream()
+                    .map(CustodyHotWalletAssetPolicyRepository.Policy::assetSymbol)
+                    .collect(java.util.stream.Collectors.toSet());
+            if (enabled.isEmpty() || !enabled.equals(covered) || configured.size() != covered.size()
+                    || preflight.independentPolicies().size() != configured.size()) {
                 throw new IllegalStateException("active chain assets lack exact independent destination policies");
-            var key=keys.find(principal.tenantId(),current.mpcKeyId()).orElseThrow();
-            if(key.state()!=MpcKey.State.ACTIVE)
+            }
+            var key = keys.find(principal.tenantId(), current.mpcKeyId()).orElseThrow();
+            if (key.state() != MpcKey.State.ACTIVE) {
                 throw new IllegalStateException("hot wallet MPC key is not active");
-            var address=custodyAddresses.require(principal.tenantId(),current.custodyAddressId());
-            var owner=chainAddresses.findOwned(principal.tenantId(),address.chainAddressId()).orElseThrow();
-            if(!"ACTIVE".equals(address.status()) || !"HOT_WITHDRAW".equals(owner.getWalletRole())
+            }
+            var address = custodyAddresses.require(principal.tenantId(), current.custodyAddressId());
+            var owner = chainAddresses.findOwned(principal.tenantId(), address.chainAddressId()).orElseThrow();
+            if (!"ACTIVE".equals(address.status()) || !"HOT_WITHDRAW".equals(owner.getWalletRole())
                     || !Boolean.TRUE.equals(owner.getEnabled()) || !current.mpcKeyId().equals(owner.getMpcKeyId())
-                    || !address.address().equals(owner.getAddress()) || !preflight.address().equals(address.address()))
+                    || !address.address().equals(owner.getAddress())
+                    || !preflight.address().equals(address.address())) {
                 throw new IllegalStateException("hot wallet owned address changed before activation");
-            Instant now=Instant.now();
-            for(var policy:configured) {
-                var rule=preflight.independentPolicies().stream()
-                        .filter(row->policy.assetSymbol().equals(row.assetSymbol())).findFirst().orElseThrow();
-                var observed=observations.find(principal.tenantId(),walletId,policy.assetSymbol()).orElseThrow();
-                BigDecimal balance=new BigDecimal(observed.availableAtomic()).movePointLeft(observed.decimals());
-                if(observed.invalidatedAt()!=null || observed.observedAt().isBefore(now.minusSeconds(60))
+            }
+            Instant now = Instant.now();
+            for (var policy : configured) {
+                var rule = preflight.independentPolicies().stream()
+                        .filter(row -> policy.assetSymbol().equals(row.assetSymbol()))
+                        .findFirst()
+                        .orElseThrow();
+                var observed = observations.find(principal.tenantId(), walletId, policy.assetSymbol()).orElseThrow();
+                BigDecimal balance = new BigDecimal(observed.availableAtomic()).movePointLeft(observed.decimals());
+                if (observed.invalidatedAt() != null || observed.observedAt().isBefore(now.minusSeconds(60))
                         || observed.observedAt().isAfter(now.plusSeconds(5))
-                        || !current.mpcKeyId().equals(observed.keyId()) || !address.address().equals(observed.address())
+                        || !current.mpcKeyId().equals(observed.keyId())
+                        || !address.address().equals(observed.address())
                         || (ChainType.valueOf(current.chain()).isEvm()
-                            && (observed.observedBlockHeight()==null || observed.observedBlockHash()==null))
+                                && (observed.observedBlockHeight() == null || observed.observedBlockHash() == null))
                         || !rule.ruleId().equals(observed.collectionRuleId())
                         || !rule.ruleFingerprint().equals(observed.collectionRuleFingerprint())
-                        || balance.compareTo(policy.maximumBalance())>0)
-                    throw new IllegalStateException("hot wallet inventory or independent rule changed before activation");
-                aggregate.requireHeadroom(principal.tenantId(),current.chain(),policy.assetSymbol(),walletId,BigDecimal.ZERO);
+                        || balance.compareTo(policy.maximumBalance()) > 0) {
+                    throw new IllegalStateException(
+                            "hot wallet inventory or independent rule changed before activation");
+                }
+                aggregate.requireHeadroom(principal.tenantId(), current.chain(), policy.assetSymbol(), walletId,
+                        BigDecimal.ZERO);
             }
-            if(wallets.activate(principal.tenantId(),walletId,current.mpcKeyId(),command.routePriority())!=1)
+            if (wallets.activate(principal.tenantId(), walletId, current.mpcKeyId(), command.routePriority()) != 1) {
                 throw new IllegalStateException("hot wallet activation raced");
+            }
             audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
                     principal.actorId().toString(), "HOT_WALLET.ACTIVATE", "HOT_WALLET", walletId.toString(),
-                    sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                    sourceIp, CustodyAuditRepository.json(Map.of(
                             "chain", current.chain(), "routePriority", command.routePriority())));
-            return toView(principal.tenantId(),wallets.find(principal.tenantId(),walletId).orElseThrow());
+            return toView(principal.tenantId(), wallets.find(principal.tenantId(), walletId).orElseThrow());
         });
     }
 
     /** Durable staged incident response. A failure leaves the chain paused and never implies a sweep. */
     public EmergencySwitchView emergencySwitch(CustodyPrincipal principal, EmergencySwitchCommand command,
                                                String sourceIp) {
-        requireTenantAdmin(principal,"chains:write");
-        requireScope(principal,"chains:read");
-        requireScope(principal,"assets:read");
-        if(TransactionSynchronizationManager.isActualTransactionActive())
+        requireTenantAdmin(principal, "chains:write");
+        requireScope(principal, "chains:read");
+        requireScope(principal, "assets:read");
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("emergency switch requires independently committed stages");
-        if(command==null || command.oldWalletId()==null || command.standbyWalletId()==null
-                || command.oldWalletId().equals(command.standbyWalletId()))
+        }
+        if (command == null || command.oldWalletId() == null || command.standbyWalletId() == null
+                || command.oldWalletId().equals(command.standbyWalletId())) {
             throw new IllegalArgumentException("distinct old and standby hot wallets are required");
-        String explanation=command.reason()==null?"":command.reason().trim();
-        if(explanation.length()<8 || explanation.length()>500)
+        }
+        String explanation = command.reason() == null ? "" : command.reason().trim();
+        if (explanation.length() < 8 || explanation.length() > 500) {
             throw new IllegalArgumentException("emergency switch reason must be 8 to 500 characters");
-        var old=wallets.find(principal.tenantId(),command.oldWalletId())
-                .orElseThrow(()->new IllegalArgumentException("old hot wallet not found"));
-        var next=wallets.find(principal.tenantId(),command.standbyWalletId())
-                .orElseThrow(()->new IllegalArgumentException("standby hot wallet not found"));
-        if(!old.chain().equals(next.chain()) || !old.network().equals(next.network())
-                || !java.util.Set.of("ACTIVE","QUARANTINED").contains(old.status())
-                || !java.util.Set.of("STANDBY","ACTIVE").contains(next.status()))
+        }
+        var old = wallets.find(principal.tenantId(), command.oldWalletId())
+                .orElseThrow(() -> new IllegalArgumentException("old hot wallet not found"));
+        var next = wallets.find(principal.tenantId(), command.standbyWalletId())
+                .orElseThrow(() -> new IllegalArgumentException("standby hot wallet not found"));
+        if (!old.chain().equals(next.chain()) || !old.network().equals(next.network())
+                || !java.util.Set.of("ACTIVE", "QUARANTINED").contains(old.status())
+                || !java.util.Set.of("STANDBY", "ACTIVE").contains(next.status())) {
             throw new IllegalStateException("emergency wallets must share a chain and be active/standby");
-        var oldAddress=custodyAddresses.require(principal.tenantId(),old.custodyAddressId());
-        var nextAddress=custodyAddresses.require(principal.tenantId(),next.custodyAddressId());
-        if(old.mpcKeyId().equals(next.mpcKeyId())
+        }
+        var oldAddress = custodyAddresses.require(principal.tenantId(), old.custodyAddressId());
+        var nextAddress = custodyAddresses.require(principal.tenantId(), next.custodyAddressId());
+        if (old.mpcKeyId().equals(next.mpcKeyId())
                 || (ChainType.valueOf(old.chain()).isEvm()
-                    ?oldAddress.address().equalsIgnoreCase(nextAddress.address())
-                    :oldAddress.address().equals(nextAddress.address())))
+                        ? oldAddress.address().equalsIgnoreCase(nextAddress.address())
+                        : oldAddress.address().equals(nextAddress.address()))) {
             throw new IllegalStateException("emergency replacement must use a distinct key and chain address");
+        }
         transaction.executeWithoutResult(status -> {
-            chains.setWithdrawalPaused(principal,old.chain(),true,explanation,sourceIp);
-            var locallyQuarantined=quarantineLocal(principal,old.id(),explanation,sourceIp);
-            if(!old.chain().equals(locallyQuarantined.chain()) || !old.network().equals(locallyQuarantined.network())
-                    || !old.mpcKeyId().equals(locallyQuarantined.mpcKeyId()))
-                throw new IllegalStateException("emergency old hot wallet identity changed before local quarantine");
+            chains.setWithdrawalPaused(principal, old.chain(), true, explanation, sourceIp);
+            var locallyQuarantined = quarantineLocal(principal, old.id(), explanation, sourceIp);
+            if (!old.chain().equals(locallyQuarantined.chain()) || !old.network().equals(locallyQuarantined.network())
+                    || !old.mpcKeyId().equals(locallyQuarantined.mpcKeyId())) {
+                throw new IllegalStateException(
+                        "emergency old hot wallet identity changed before local quarantine");
+            }
         });
-        var quarantined=quarantine(principal,old.id(),explanation,sourceIp);
-        if(!quarantined.quarantineFenceConfirmed())
+        var quarantined = quarantine(principal, old.id(), explanation, sourceIp);
+        if (!quarantined.quarantineFenceConfirmed()) {
             throw new IllegalStateException("old hot wallet native and independent quarantine is pending");
-        var activated="ACTIVE".equals(next.status())
-                ? toView(principal.tenantId(),wallets.find(principal.tenantId(),next.id()).orElseThrow())
-                : activate(principal,next.id(),new ActivateCommand(command.routePriority()),sourceIp);
-        if(!"ACTIVE".equals(activated.status()) || !chainRows.withdrawalPaused(principal.tenantId(),old.chain()))
+        }
+        var activated = "ACTIVE".equals(next.status())
+                ? toView(principal.tenantId(), wallets.find(principal.tenantId(), next.id()).orElseThrow())
+                : activate(principal, next.id(), new ActivateCommand(command.routePriority()), sourceIp);
+        if (!"ACTIVE".equals(activated.status()) || !chainRows.withdrawalPaused(principal.tenantId(), old.chain())) {
             throw new IllegalStateException("emergency switch did not retain withdrawal pause");
-        return new EmergencySwitchView(quarantined,activated,true,false);
+        }
+        return new EmergencySwitchView(quarantined, activated, true, false);
     }
 
     /** Quarantined keys remain observable, but this path never grants signing or customer credit. */
-    public IncidentInventoryView incidentInventory(CustodyPrincipal principal,UUID walletId,String sourceIp) {
-        requireTenantAdmin(principal,"assets:read");
-        if(TransactionSynchronizationManager.isActualTransactionActive())
+    public IncidentInventoryView incidentInventory(CustodyPrincipal principal, UUID walletId, String sourceIp) {
+        requireTenantAdmin(principal, "assets:read");
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("independent incident inventory requires a committed caller transaction");
-        var wallet=wallets.find(principal.tenantId(),walletId)
-                .orElseThrow(()->new IllegalArgumentException("hot wallet not found"));
-        if(!"QUARANTINED".equals(wallet.status()) || wallet.quarantineFenceConfirmedAt()==null)
+        }
+        var wallet = wallets.find(principal.tenantId(), walletId)
+                .orElseThrow(() -> new IllegalArgumentException("hot wallet not found"));
+        if (!"QUARANTINED".equals(wallet.status()) || wallet.quarantineFenceConfirmedAt() == null) {
             throw new IllegalStateException("incident inventory requires confirmed key quarantine");
-        var address=custodyAddresses.require(principal.tenantId(),wallet.custodyAddressId());
-        var owner=chainAddresses.findOwned(principal.tenantId(),address.chainAddressId()).orElseThrow();
-        if(!wallet.chain().equals(address.chain()) || !wallet.network().equals(address.network())
+        }
+        var address = custodyAddresses.require(principal.tenantId(), wallet.custodyAddressId());
+        var owner = chainAddresses.findOwned(principal.tenantId(), address.chainAddressId()).orElseThrow();
+        if (!wallet.chain().equals(address.chain()) || !wallet.network().equals(address.network())
                 || !wallet.mpcKeyId().equals(owner.getMpcKeyId()) || !"HOT_WITHDRAW".equals(owner.getWalletRole())
-                || !address.address().equals(owner.getAddress()))
+                || !address.address().equals(owner.getAddress())) {
             throw new IllegalStateException("incident hot wallet original address identity changed");
-        var event=new ApprovalKeyQuarantine(wallet.tenantId(),wallet.mpcKeyId(),
-                wallet.quarantineActorId(),wallet.quarantineAt(),wallet.quarantineReason());
-        var definitions=assets.listDefinitionsByChain(wallet.chain());
-        var bySymbol=definitions.stream().collect(java.util.stream.Collectors.toMap(
-                row->row.getSymbol().toUpperCase(Locale.ROOT),row->row));
-        var nativeAssets=definitions.stream().filter(row->Boolean.TRUE.equals(row.getNativeAsset())).toList();
-        if(nativeAssets.size()!=1 || nativeAssets.getFirst().getDecimals()==null)
+        }
+        var event = new ApprovalKeyQuarantine(wallet.tenantId(), wallet.mpcKeyId(),
+                wallet.quarantineActorId(), wallet.quarantineAt(), wallet.quarantineReason());
+        var definitions = assets.listDefinitionsByChain(wallet.chain());
+        var bySymbol = definitions.stream().collect(java.util.stream.Collectors.toMap(
+                row -> row.getSymbol().toUpperCase(Locale.ROOT), row -> row));
+        var nativeAssets = definitions.stream().filter(row -> Boolean.TRUE.equals(row.getNativeAsset())).toList();
+        if (nativeAssets.size() != 1 || nativeAssets.getFirst().getDecimals() == null) {
             throw new IllegalStateException("incident native asset definition is missing or ambiguous");
-        int nativeDecimals=nativeAssets.getFirst().getDecimals();
-        var evm=com.surprising.wallet.common.chain.ChainType.valueOf(wallet.chain()).isEvm();
-        var evmTokens=evm?tokenConfigs.listByChainAndNetwork(wallet.chain(),wallet.network()).stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        row->row.symbol().toUpperCase(Locale.ROOT),row->row)):java.util.Map.<String,com.surprising.wallet.chain.model.TokenConfiguration>of();
-        String nativeSymbol=nativeAssets.getFirst().getSymbol().toUpperCase(Locale.ROOT);
-        if(evmTokens.containsKey(nativeSymbol))
+        }
+        int nativeDecimals = nativeAssets.getFirst().getDecimals();
+        boolean evm = ChainType.valueOf(wallet.chain()).isEvm();
+        var evmTokens = evm
+                ? tokenConfigs.listByChainAndNetwork(wallet.chain(), wallet.network()).stream()
+                        .collect(java.util.stream.Collectors.toMap(
+                                row -> row.symbol().toUpperCase(Locale.ROOT), row -> row))
+                : Map.<String, com.surprising.wallet.chain.model.TokenConfiguration>of();
+        String nativeSymbol = nativeAssets.getFirst().getSymbol().toUpperCase(Locale.ROOT);
+        if (evmTokens.containsKey(nativeSymbol)) {
             throw new IllegalStateException("incident native and token symbols are ambiguous");
-        var symbols=new java.util.TreeSet<String>();
-        for(var policy:policies.list(principal.tenantId(),walletId))symbols.add(policy.assetSymbol());
+        }
+        var symbols = new java.util.TreeSet<String>();
+        for (var policy : policies.list(principal.tenantId(), walletId)) {
+            symbols.add(policy.assetSymbol());
+        }
         // The token row survives a disabled or removed routing projection; another network is excluded.
-        if(evm) {
+        if (evm) {
             symbols.add(nativeSymbol);
             symbols.addAll(evmTokens.keySet());
-        } else for(var asset:definitions) symbols.add(asset.getSymbol());
-        if(symbols.isEmpty())throw new IllegalStateException("incident chain has no configured assets to observe");
-        var observed=new java.util.ArrayList<IncidentInventoryAsset>();
-        String observedNetworkIdentity=null;
-        for(String symbol:symbols) {
-            var definition=bySymbol.get(symbol);
-            var configured=evmTokens.get(symbol);
-            boolean nativeAsset=nativeSymbol.equals(symbol);
-            Integer expectedDecimals=nativeAsset || !evm
-                    ? (definition==null ? null : definition.getDecimals())
-                    : (configured==null ? null : configured.decimals());
-            if(expectedDecimals==null)
+        } else {
+            for (var asset : definitions) {
+                symbols.add(asset.getSymbol());
+            }
+        }
+        if (symbols.isEmpty()) {
+            throw new IllegalStateException("incident chain has no configured assets to observe");
+        }
+        var observed = new java.util.ArrayList<IncidentInventoryAsset>();
+        String observedNetworkIdentity = null;
+        for (String symbol : symbols) {
+            var definition = bySymbol.get(symbol);
+            var configured = evmTokens.get(symbol);
+            boolean nativeAsset = nativeSymbol.equals(symbol);
+            Integer expectedDecimals = nativeAsset || !evm
+                    ? (definition == null ? null : definition.getDecimals())
+                    : (configured == null ? null : configured.decimals());
+            if (expectedDecimals == null) {
                 throw new IllegalStateException("incident asset definition is missing");
-            HotWalletIncidentInventoryObservation result=approval.incidentInventory(principal.tenantId(),
-                    wallet.chain(),wallet.network(),symbol,wallet.mpcKeyId());
-            if(evm) {
-                if(nativeAsset) {
-                    if(result==null || result.tokenIdentifier()!=null)
+            }
+            HotWalletIncidentInventoryObservation result = approval.incidentInventory(principal.tenantId(),
+                    wallet.chain(), wallet.network(), symbol, wallet.mpcKeyId());
+            if (evm) {
+                if (nativeAsset) {
+                    if (result == null || result.tokenIdentifier() != null) {
                         throw new IllegalStateException("incident native asset identifier differs");
-                } else if(configured==null || configured.contractAddress()==null || result==null
-                        || result.tokenIdentifier()==null
+                    }
+                } else if (configured == null || configured.contractAddress() == null || result == null
+                        || result.tokenIdentifier() == null
                         || !configured.contractAddress().equalsIgnoreCase(result.tokenIdentifier())) {
-                    throw new IllegalStateException("incident token contract or precision differs from tenant network");
+                    throw new IllegalStateException(
+                            "incident token contract or precision differs from tenant network");
                 }
             }
-            if(result==null || !principal.tenantId().equals(result.tenantId())
+            if (result == null || !principal.tenantId().equals(result.tenantId())
                     || !wallet.mpcKeyId().equals(result.keyId())
                     || !wallet.chain().equals(result.chain()) || !wallet.network().equals(result.network())
                     || !symbol.equals(result.assetSymbol()) || !"DISABLED".equals(result.keyState())
-                    || result.decimals()!=expectedDecimals || result.nativeDecimals()!=nativeDecimals
-                    || result.availableAtomic()==null || result.availableAtomic().signum()<0
-                    || result.nativeAtomic()==null || result.nativeAtomic().signum()<0
-                    || result.observedAt()==null || result.networkIdentity()==null
-                    || result.networkIdentity().isBlank())
+                    || result.decimals() != expectedDecimals || result.nativeDecimals() != nativeDecimals
+                    || result.availableAtomic() == null || result.availableAtomic().signum() < 0
+                    || result.nativeAtomic() == null || result.nativeAtomic().signum() < 0
+                    || result.observedAt() == null || result.networkIdentity() == null
+                    || result.networkIdentity().isBlank()) {
                 throw new IllegalStateException("independent incident inventory identity or precision differs");
-            if(observedNetworkIdentity!=null && !observedNetworkIdentity.equals(result.networkIdentity()))
+            }
+            if (observedNetworkIdentity != null && !observedNetworkIdentity.equals(result.networkIdentity())) {
                 throw new IllegalStateException("incident assets disagree on network identity");
-            observedNetworkIdentity=result.networkIdentity();
-            Instant now=Instant.now();
-            boolean same=com.surprising.wallet.common.chain.ChainType.valueOf(wallet.chain()).isEvm()
-                    ?address.address().equalsIgnoreCase(result.address())
-                    :address.address().equals(result.address());
-            boolean validEvmEvidence=!com.surprising.wallet.common.chain.ChainType.valueOf(wallet.chain()).isEvm()
-                    || (result.accountCodeState()!=null
-                        && java.util.Set.of("EMPTY","EIP7702_DELEGATED","UNRECOGNIZED_CODE")
-                            .contains(result.accountCodeState())
-                        && result.observedBlockHash()!=null
-                        && result.observedBlockHash().matches("0x[0-9a-f]{64}")
-                        && ("EIP7702_DELEGATED".equals(result.accountCodeState())
-                            ? result.delegatedTo()!=null && result.delegatedTo().matches("0x[0-9a-f]{40}")
-                            : result.delegatedTo()==null));
-            if(!same || !event.hash().equals(result.quarantineHash())
+            }
+            observedNetworkIdentity = result.networkIdentity();
+            Instant now = Instant.now();
+            boolean same = evm
+                    ? address.address().equalsIgnoreCase(result.address())
+                    : address.address().equals(result.address());
+            boolean validEvmEvidence = !evm
+                    || (result.accountCodeState() != null
+                            && java.util.Set.of("EMPTY", "EIP7702_DELEGATED", "UNRECOGNIZED_CODE")
+                                    .contains(result.accountCodeState())
+                            && result.observedBlockHash() != null
+                            && result.observedBlockHash().matches("0x[0-9a-f]{64}")
+                            && ("EIP7702_DELEGATED".equals(result.accountCodeState())
+                                    ? result.delegatedTo() != null && result.delegatedTo().matches("0x[0-9a-f]{40}")
+                                    : result.delegatedTo() == null));
+            if (!same || !event.hash().equals(result.quarantineHash())
                     || !validEvmEvidence
-                    || result.decimals()<0 || result.decimals()>36 || result.nativeDecimals()<0
-                    || result.nativeDecimals()>36 || result.observedAt().isBefore(now.minusSeconds(60))
-                    || result.observedAt().isAfter(now.plusSeconds(5)))
-                throw new IllegalStateException("independent incident balance is stale or differs from quarantined identity");
-            observed.add(new IncidentInventoryAsset(symbol,result.tokenIdentifier(),
+                    || result.decimals() < 0 || result.decimals() > 36 || result.nativeDecimals() < 0
+                    || result.nativeDecimals() > 36 || result.observedAt().isBefore(now.minusSeconds(60))
+                    || result.observedAt().isAfter(now.plusSeconds(5))) {
+                throw new IllegalStateException(
+                        "independent incident balance is stale or differs from quarantined identity");
+            }
+            observed.add(new IncidentInventoryAsset(symbol, result.tokenIdentifier(),
                     new BigDecimal(result.availableAtomic()).movePointLeft(result.decimals()),
                     new BigDecimal(result.nativeAtomic()).movePointLeft(result.nativeDecimals()),
-                    result.observedAt(),result.networkIdentity(),result.accountCodeState(),
-                    result.delegatedTo(),result.observedBlockHash()));
+                    result.observedAt(), result.networkIdentity(), result.accountCodeState(),
+                    result.delegatedTo(), result.observedBlockHash()));
         }
         audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
                 principal.actorId().toString(), "HOT_WALLET.INCIDENT_INVENTORY", "HOT_WALLET",
-                walletId.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of(
+                walletId.toString(), sourceIp, CustodyAuditRepository.json(Map.of(
                         "chain", wallet.chain(), "assetCount", observed.size())));
         // The payout delegate requires the original EOA signature and no independently
         // installed recovery authority exists for these wallets. Quarantine permanently
         // disables our MPC key, so inventory must never imply an executable sweep.
-        return new IncidentInventoryView(walletId,wallet.chain(),address.address(),
-                List.copyOf(observed),"NO_INDEPENDENT_RECOVERY_AUTHORITY",false);
+        return new IncidentInventoryView(walletId, wallet.chain(), address.address(),
+                List.copyOf(observed), "NO_INDEPENDENT_RECOVERY_AUTHORITY", false);
     }
 
     public WalletView quarantine(CustodyPrincipal principal, UUID walletId, String reason, String sourceIp) {
@@ -447,30 +503,35 @@ public class CustodyHotWalletService {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("independent key quarantine requires a committed caller transaction");
         }
-        var original=wallets.find(principal.tenantId(),walletId)
-                .orElseThrow(()->new IllegalArgumentException("hot wallet not found"));
+        var original = wallets.find(principal.tenantId(), walletId)
+                .orElseThrow(() -> new IllegalArgumentException("hot wallet not found"));
         var wallet = transaction.execute(status -> {
-            chains.setWithdrawalPaused(principal,original.chain(),true,explanation,sourceIp);
-            return quarantineLocal(principal,walletId,explanation,sourceIp);
+            chains.setWithdrawalPaused(principal, original.chain(), true, explanation, sourceIp);
+            return quarantineLocal(principal, walletId, explanation, sourceIp);
         });
-        if (wallet.quarantineFenceConfirmedAt() != null) return toView(principal.tenantId(), wallet);
+        if (wallet.quarantineFenceConfirmedAt() != null) {
+            return toView(principal.tenantId(), wallet);
+        }
         confirmIndependentQuarantine(wallet);
         return toView(principal.tenantId(), wallets.find(principal.tenantId(), walletId).orElseThrow());
     }
 
     /** Caller transaction also closes the old collection route before this status becomes visible. */
-    private CustodyHotWalletRepository.Wallet quarantineLocal(CustodyPrincipal principal,UUID walletId,
-                                                               String explanation,String sourceIp) {
-        var current=wallets.lock(principal.tenantId(),walletId)
-                .orElseThrow(()->new IllegalArgumentException("hot wallet not found"));
-        if("QUARANTINED".equals(current.status()))return current;
-        if(wallets.quarantine(principal.tenantId(),walletId,principal.actorId(),Instant.now(),explanation)!=1)
+    private CustodyHotWalletRepository.Wallet quarantineLocal(CustodyPrincipal principal, UUID walletId,
+                                                               String explanation, String sourceIp) {
+        var current = wallets.lock(principal.tenantId(), walletId)
+                .orElseThrow(() -> new IllegalArgumentException("hot wallet not found"));
+        if ("QUARANTINED".equals(current.status())) {
+            return current;
+        }
+        if (wallets.quarantine(principal.tenantId(), walletId, principal.actorId(), Instant.now(), explanation) != 1) {
             throw new IllegalStateException("hot wallet cannot be quarantined");
+        }
         audits.insert(UUID.randomUUID(), principal.tenantId(), principal.actorType().name(),
                 principal.actorId().toString(), "HOT_WALLET.QUARANTINE", "HOT_WALLET",
                 walletId.toString(), sourceIp, CustodyAuditRepository.json(java.util.Map.of(
                         "chain", current.chain(), "reason", explanation)));
-        return wallets.find(principal.tenantId(),walletId).orElseThrow();
+        return wallets.find(principal.tenantId(), walletId).orElseThrow();
     }
 
     public void reconcilePendingQuarantines() {

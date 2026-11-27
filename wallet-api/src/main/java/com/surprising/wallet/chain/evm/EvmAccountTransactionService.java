@@ -411,10 +411,6 @@ public class EvmAccountTransactionService {
         return value;
     }
 
-    private String normalize(String address) {
-        return address == null ? null : address.toLowerCase(java.util.Locale.ROOT);
-    }
-
     @FunctionalInterface
     private interface Web3Request<T> {
         T apply(Web3j web3j, HttpService http) throws Exception;
