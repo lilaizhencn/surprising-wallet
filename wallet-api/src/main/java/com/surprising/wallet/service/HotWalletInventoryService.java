@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -27,7 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class HotWalletInventoryService {
     private static final Logger LOG=LoggerFactory.getLogger(HotWalletInventoryService.class);
-    private UUID activeCursor;
+    private final AtomicBoolean refreshRunning=new AtomicBoolean(false);
+    private volatile UUID activeCursor;
     private final CustodyHotWalletRepository wallets;
     private final CustodyHotWalletAssetPolicyRepository policies;
     private final CustodyHotWalletInventoryObservationRepository observations;
@@ -65,50 +67,68 @@ public class HotWalletInventoryService {
     }
 
     /** Bounded cursor keeps one stale or compromised wallet from starving other active wallets. */
-    public synchronized void refreshActive() {
-        var active=wallets.activeAfter(activeCursor,10);
-        if(active.isEmpty() && activeCursor!=null) {
-            activeCursor=null;
-            active=wallets.activeAfter(null,10);
+    public void refreshActive() {
+        if(!refreshRunning.compareAndSet(false,true)) {
+            return;
         }
-        for(var wallet:active) {
-            activeCursor=wallet.id();
-            try {
-                for(var policy:policies.list(wallet.tenantId(),wallet.id())) {
-                    CustodyHotWalletInventoryObservationRepository.Observation previous=null;
-                    try {
-                        previous=observations.find(wallet.tenantId(),wallet.id(),policy.assetSymbol())
-                                .orElse(null);
-                        refreshOwned(wallet.tenantId(),wallet.id(),policy.assetSymbol(),
-                                "SYSTEM","independent-inventory-poller",null);
-                    } catch(RuntimeException failure) {
-                        if(previous!=null) {
-                            try {
-                                if(observations.invalidateIfUnchanged(wallet.tenantId(),wallet.id(),
-                                        policy.assetSymbol(),previous.observedAt())==1) {
-                                    try {
-                                        audits.insert(UUID.randomUUID(),wallet.tenantId(),"SYSTEM",
-                                                "independent-inventory-poller","HOT_WALLET.INVENTORY_INVALIDATED",
-                                                "HOT_WALLET",wallet.id().toString(),null,
-                                                "{\"assetSymbol\":\""+policy.assetSymbol()+"\"}");
-                                    } catch(RuntimeException auditFailure) {
-                                        LOG.error("Hot wallet inventory invalidated but audit failed: tenant={}, wallet={}, asset={}",
-                                                wallet.tenantId(),wallet.id(),policy.assetSymbol(),auditFailure);
-                                    }
-                                }
-                            } catch(RuntimeException invalidationFailure) {
-                                LOG.error("Hot wallet inventory could not be invalidated: tenant={}, wallet={}, asset={}",
-                                        wallet.tenantId(),wallet.id(),policy.assetSymbol(),invalidationFailure);
-                            }
-                        }
-                        LOG.warn("Active hot wallet inventory refresh failed: tenant={}, wallet={}, asset={}, reason={}",
-                                wallet.tenantId(),wallet.id(),policy.assetSymbol(),failure.getMessage());
-                    }
-                }
-            } catch(RuntimeException failure) {
-                LOG.warn("Active hot wallet policy scan failed: tenant={}, wallet={}, reason={}",
-                        wallet.tenantId(),wallet.id(),failure.getMessage());
+        try {
+            var active=wallets.activeAfter(activeCursor,10);
+            if(active.isEmpty() && activeCursor!=null) {
+                activeCursor=null;
+                active=wallets.activeAfter(null,10);
             }
+            for(var wallet:active) {
+                activeCursor=wallet.id();
+                refreshWallet(wallet.tenantId(),wallet.id());
+            }
+        } finally {
+            refreshRunning.set(false);
+        }
+    }
+
+    private void refreshWallet(UUID tenantId,UUID walletId) {
+        try {
+            for(var policy:policies.list(tenantId,walletId)) {
+                refreshWalletAsset(tenantId,walletId,policy.assetSymbol());
+            }
+        } catch(RuntimeException failure) {
+            LOG.warn("Active hot wallet policy scan failed: tenant={}, wallet={}, reason={}",
+                    tenantId,walletId,failure.getMessage());
+        }
+    }
+
+    private void refreshWalletAsset(UUID tenantId,UUID walletId,String assetSymbol) {
+        CustodyHotWalletInventoryObservationRepository.Observation previous=null;
+        try {
+            previous=observations.find(tenantId,walletId,assetSymbol).orElse(null);
+            refreshOwned(tenantId,walletId,assetSymbol,"SYSTEM","independent-inventory-poller",null);
+        } catch(RuntimeException failure) {
+            if(previous!=null) {
+                invalidatePreviousObservation(tenantId,walletId,assetSymbol,previous.observedAt());
+            }
+            LOG.warn("Active hot wallet inventory refresh failed: tenant={}, wallet={}, asset={}, reason={}",
+                    tenantId,walletId,assetSymbol,failure.getMessage());
+        }
+    }
+
+    private void invalidatePreviousObservation(UUID tenantId,UUID walletId,String assetSymbol,Instant observedAt) {
+        try {
+            if(observations.invalidateIfUnchanged(tenantId,walletId,assetSymbol,observedAt)!=1) {
+                return;
+            }
+        } catch(RuntimeException invalidationFailure) {
+            LOG.error("Hot wallet inventory could not be invalidated: tenant={}, wallet={}, asset={}",
+                    tenantId,walletId,assetSymbol,invalidationFailure);
+            return;
+        }
+        try {
+            audits.insert(UUID.randomUUID(),tenantId,"SYSTEM",
+                    "independent-inventory-poller","HOT_WALLET.INVENTORY_INVALIDATED",
+                    "HOT_WALLET",walletId.toString(),null,
+                    "{\"assetSymbol\":\""+assetSymbol+"\"}");
+        } catch(RuntimeException auditFailure) {
+            LOG.error("Hot wallet inventory invalidated but audit failed: tenant={}, wallet={}, asset={}",
+                    tenantId,walletId,assetSymbol,auditFailure);
         }
     }
 

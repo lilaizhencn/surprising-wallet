@@ -160,49 +160,53 @@ public class Evm7702WithdrawalWorkflowService {
         Web3j web3j = Web3j.build(http);
         try {
             for (EvmBroadcastAttempt attempt : attempts) {
-                try {
-                    String rawTransaction = crypto.decrypt(attempt.signedTxCiphertext());
-                    var original = coordinator.claimed(attempt.tenantId(), attempt.batchId()).orElseThrow();
-                    var operation = Evm7702WithdrawalCoordinator.operation(original);
-                    mpc.verifySelectedRaw(operation, rawTransaction, attempt.txHash());
-                    requireChain(web3j, profile, BigInteger.valueOf(mpc.plan(operation).orElseThrow().chainId()));
-                    if (rpc.isTransactionKnown(web3j, attempt.txHash())) {
-                        coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
-                        continue;
-                    }
-                    if (!Hash.sha3(rawTransaction).equalsIgnoreCase(attempt.txHash())) {
-                        coordinator.markRecoveryError(
-                                attempt,
-                                "OUTBOX_HASH_MISMATCH",
-                                "decrypted signed payout transaction does not match persisted tx hash");
-                        continue;
-                    }
-                    this.attempts.recordRecovery(attempt.tenantId(), attempt.batchId(), attempt.txHash());
-                    EthSendTransaction sent = broadcastFence.withPayoutBroadcastPermit(original.tenantId(),
-                            original.chain(),original.hotChainAddress().getMpcKeyId(),
-                            () -> web3j.ethSendRawTransaction(rawTransaction).send());
-                    if (!sent.hasError()) {
-                        if (!attempt.txHash().equalsIgnoreCase(sent.getTransactionHash())) {
-                            throw new IllegalStateException("RPC transaction hash differs from persisted hash");
-                        }
-                        coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
-                    } else if (rpc.isTransactionKnown(web3j, attempt.txHash())) {
-                        coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
-                    } else {
-                        coordinator.markRecoveryError(attempt, "REBROADCAST_FAILED", sent.getError().getMessage());
-                    }
-                } catch (Exception e) {
-                    coordinator.markRecoveryError(attempt, "RECOVERY_UNCERTAIN", e.getMessage());
-                    log.error(
-                            "EIP-7702 payout recovery failed for tenant={} batch={}: {}",
-                            attempt.tenantId(),
-                            attempt.batchId(),
-                            e.getMessage(),
-                            e);
-                }
+                recoverUnknownAttempt(web3j, profile, attempt);
             }
         } finally {
             web3j.shutdown();
+        }
+    }
+
+    private void recoverUnknownAttempt(Web3j web3j, AccountChainProfile profile, EvmBroadcastAttempt attempt) {
+        try {
+            String rawTransaction = crypto.decrypt(attempt.signedTxCiphertext());
+            var original = coordinator.claimed(attempt.tenantId(), attempt.batchId()).orElseThrow();
+            var operation = Evm7702WithdrawalCoordinator.operation(original);
+            mpc.verifySelectedRaw(operation, rawTransaction, attempt.txHash());
+            requireChain(web3j, profile, BigInteger.valueOf(mpc.plan(operation).orElseThrow().chainId()));
+            if (rpc.isTransactionKnown(web3j, attempt.txHash())) {
+                coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
+                return;
+            }
+            if (!Hash.sha3(rawTransaction).equalsIgnoreCase(attempt.txHash())) {
+                coordinator.markRecoveryError(
+                        attempt,
+                        "OUTBOX_HASH_MISMATCH",
+                        "decrypted signed payout transaction does not match persisted tx hash");
+                return;
+            }
+            this.attempts.recordRecovery(attempt.tenantId(), attempt.batchId(), attempt.txHash());
+            EthSendTransaction sent = broadcastFence.withPayoutBroadcastPermit(original.tenantId(),
+                    original.chain(), original.hotChainAddress().getMpcKeyId(),
+                    () -> web3j.ethSendRawTransaction(rawTransaction).send());
+            if (!sent.hasError()) {
+                if (!attempt.txHash().equalsIgnoreCase(sent.getTransactionHash())) {
+                    throw new IllegalStateException("RPC transaction hash differs from persisted hash");
+                }
+                coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
+            } else if (rpc.isTransactionKnown(web3j, attempt.txHash())) {
+                coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
+            } else {
+                coordinator.markRecoveryError(attempt, "REBROADCAST_FAILED", sent.getError().getMessage());
+            }
+        } catch (Exception e) {
+            coordinator.markRecoveryError(attempt, "RECOVERY_UNCERTAIN", e.getMessage());
+            log.error(
+                    "EIP-7702 payout recovery failed for tenant={} batch={}: {}",
+                    attempt.tenantId(),
+                    attempt.batchId(),
+                    e.getMessage(),
+                    e);
         }
     }
 

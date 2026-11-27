@@ -35,10 +35,8 @@ public class DigestHash {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return md.digest(input);
         } catch (NoSuchAlgorithmException e) {
-            System.out.println("SHA256加密过程出错。。。");
-            e.printStackTrace();
+            throw new IllegalStateException("SHA-256 algorithm unavailable", e);
         }
-        return null;
     }
 
     /**
@@ -52,10 +50,8 @@ public class DigestHash {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return md.digest(md.digest(input));
         } catch (NoSuchAlgorithmException e) {
-            System.out.println("SHA256加密过程出错。。。");
-            e.printStackTrace();
+            throw new IllegalStateException("SHA-256 algorithm unavailable", e);
         }
-        return null;
     }
 
     /**
@@ -69,10 +65,8 @@ public class DigestHash {
             MessageDigest md = MessageDigest.getInstance("SHA-512");
             return md.digest(input);
         } catch (NoSuchAlgorithmException e) {
-            System.out.println("SHA512加密过程出错。。。");
-            e.printStackTrace();
+            throw new IllegalStateException("SHA-512 algorithm unavailable", e);
         }
-        return null;
     }
 
     /**

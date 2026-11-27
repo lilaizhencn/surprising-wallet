@@ -319,7 +319,11 @@ public class CustodyAssetRecoveryService {
                 return repository.verificationFailed(
                         recovery.id(), "this transfer is already recorded by the deposit system");
             }
-            return repository.verified(recovery.id(), ownership.custodyAddressId(), verification);
+            return repository.verified(recovery.id(), ownership.custodyAddressId(),
+                    new CustodyAssetRecoveryRepository.VerificationUpdate(
+                            verification.tokenContract(), verification.tokenDecimals(), verification.logIndex(),
+                            verification.amount(), verification.blockHeight(), verification.blockHash(),
+                            verification.confirmations(), verification.detailsJson()));
         } catch (RuntimeException e) {
             return repository.verificationFailed(recovery.id(), friendly(e));
         }

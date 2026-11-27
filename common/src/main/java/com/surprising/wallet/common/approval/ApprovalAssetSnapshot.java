@@ -1,7 +1,5 @@
 package com.surprising.wallet.common.approval;
 
-import com.surprising.wallet.common.approval.WithdrawalIntent;
-
 import com.surprising.wallet.common.chain.ChainType;
 import java.math.BigDecimal;
 import java.util.TreeMap;

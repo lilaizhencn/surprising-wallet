@@ -4,7 +4,6 @@ import com.surprising.wallet.repository.ChainFeeRateRepository;
 import com.surprising.wallet.common.chain.AssetRuntimeMetadata;
 import com.surprising.wallet.common.utils.Constants;
 import com.surprising.wallet.chain.BlockchainRuntimeService;
-import com.surprising.wallet.service.WalletRuntimeConfigService;
 import lombok.extern.slf4j.Slf4j;
 
 

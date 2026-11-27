@@ -154,34 +154,41 @@ public class EvmDepositScanner {
 
             ArrayList<DepositEvent> events = new ArrayList<>();
             for (var token : tokens.listDefinitions(chainType.name(), profile(chainType).getNetwork())) {
-                EthFilter filter = new EthFilter(
-                        DefaultBlockParameter.valueOf(BigInteger.valueOf(blockHeight)),
-                        DefaultBlockParameter.valueOf(BigInteger.valueOf(blockHeight)),
-                        token.getContractAddress());
-                filter.addSingleTopic(TRANSFER_TOPIC);
-                EthLog logs = web3j.ethGetLogs(filter).send();
-                for (EthLog.LogResult<?> result : logs.getLogs()) {
-                    if (!(result.get() instanceof Log log)) {
-                        continue;
-                    }
-                    List<DepositEvent> decoded = logScanner.scanTransfers(chainType, token, blockHeight, confirmations, List.of(log));
-                    for (DepositEvent event : decoded) {
-                        if (!trackedAddresses.contains(lower(event.toAddress()))) {
-                            continue;
-                        }
-                        long logIndex = log.getLogIndex() == null ? 0L : log.getLogIndex().longValue();
-                        deposits.recordAndCredit(event, logIndex, requiredConfirmations);
-                        String status = event.confirmations() >= requiredConfirmations ? "CREDITED" : "CONFIRMING";
-                        transfers.upsert(event, logIndex, status);
-                        events.add(event);
-                    }
-                }
+                scanTokenTransfers(web3j, chainType, token, blockHeight, confirmations,
+                        requiredConfirmations, trackedAddresses, events);
             }
             long safeHeight = Math.max(0L, blockHeight - requiredConfirmations + 1L);
             heights.upsert(chainType.name(), "erc20-evm", blockHeight, safeHeight);
             return events;
         } finally {
             web3j.shutdown();
+        }
+    }
+
+    private void scanTokenTransfers(Web3j web3j, ChainType chainType,
+                                    com.surprising.wallet.common.chain.TokenDefinition token,
+                                    long blockHeight, int confirmations, int requiredConfirmations,
+                                    Set<String> trackedAddresses, List<DepositEvent> events) throws IOException {
+        EthFilter filter = new EthFilter(
+                DefaultBlockParameter.valueOf(BigInteger.valueOf(blockHeight)),
+                DefaultBlockParameter.valueOf(BigInteger.valueOf(blockHeight)),
+                token.getContractAddress());
+        filter.addSingleTopic(TRANSFER_TOPIC);
+        EthLog logs = web3j.ethGetLogs(filter).send();
+        for (EthLog.LogResult<?> result : logs.getLogs()) {
+            if (!(result.get() instanceof Log transferLog)) {
+                continue;
+            }
+            long logIndex = transferLog.getLogIndex() == null ? 0L : transferLog.getLogIndex().longValue();
+            for (DepositEvent event : logScanner.scanTransfers(chainType, token, blockHeight, confirmations, List.of(transferLog))) {
+                if (!trackedAddresses.contains(lower(event.toAddress()))) {
+                    continue;
+                }
+                deposits.recordAndCredit(event, logIndex, requiredConfirmations);
+                String status = event.confirmations() >= requiredConfirmations ? "CREDITED" : "CONFIRMING";
+                transfers.upsert(event, logIndex, status);
+                events.add(event);
+            }
         }
     }
 

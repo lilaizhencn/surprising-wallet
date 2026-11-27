@@ -1,9 +1,5 @@
 package com.surprising.wallet.common.approval;
 
-import com.surprising.wallet.common.approval.ApprovalAssetSnapshot;
-
-import com.surprising.wallet.common.approval.WithdrawalIntent;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

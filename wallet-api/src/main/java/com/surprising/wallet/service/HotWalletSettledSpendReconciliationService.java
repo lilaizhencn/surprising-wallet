@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class HotWalletSettledSpendReconciliationService {
     private static final Logger LOG=LoggerFactory.getLogger(HotWalletSettledSpendReconciliationService.class);
-    private UUID pendingCursor;
+    private final AtomicBoolean reconcileRunning=new AtomicBoolean(false);
+    private volatile UUID pendingCursor;
     private final CustodyHotWalletRepository wallets;
     private final CustodyHotWalletWithdrawalReservationRepository reservations;
     private final CustodyHotWalletInventoryObservationRepository observations;
@@ -70,22 +72,34 @@ public class HotWalletSettledSpendReconciliationService {
     }
 
     /** Bounded background scan; an unprovable order remains charged and does not block newer orders. */
-    public synchronized void reconcilePending() {
-        var pending=reservations.listConfirmedUnaccountedAfter(pendingCursor,20);
-        if(pending.isEmpty() && pendingCursor!=null) {
-            pendingCursor=null;
-            pending=reservations.listConfirmedUnaccountedAfter(null,20);
+    public void reconcilePending() {
+        if(!reconcileRunning.compareAndSet(false,true)) {
+            return;
         }
-        for(var hold:pending) {
-            pendingCursor=hold.id();
-            try {
-                if(!ChainType.valueOf(hold.chain()).isEvm())continue;
-                reconcileOriginal(hold.tenantId(),hold.walletId(),hold.orderNo(),
-                        "SYSTEM","finalized-spend-reconciliation",null);
-            } catch(RuntimeException failure) {
-                LOG.warn("Confirmed hot wallet spend remains charged: tenant={}, wallet={}, order={}, reason={}",
-                        hold.tenantId(),hold.walletId(),hold.orderNo(),failure.getMessage());
+        try {
+            var pending=reservations.listConfirmedUnaccountedAfter(pendingCursor,20);
+            if(pending.isEmpty() && pendingCursor!=null) {
+                pendingCursor=null;
+                pending=reservations.listConfirmedUnaccountedAfter(null,20);
             }
+            for(var hold:pending) {
+                pendingCursor=hold.id();
+                reconcilePendingHold(hold.tenantId(),hold.walletId(),hold.chain(),hold.orderNo());
+            }
+        } finally {
+            reconcileRunning.set(false);
+        }
+    }
+
+    private void reconcilePendingHold(UUID tenantId,UUID walletId,String chain,String orderNo) {
+        try {
+            if(!ChainType.valueOf(chain).isEvm()) {
+                return;
+            }
+            reconcileOriginal(tenantId,walletId,orderNo,"SYSTEM","finalized-spend-reconciliation",null);
+        } catch(RuntimeException failure) {
+            LOG.warn("Confirmed hot wallet spend remains charged: tenant={}, wallet={}, order={}, reason={}",
+                    tenantId,walletId,orderNo,failure.getMessage());
         }
     }
 

@@ -145,116 +145,7 @@ public class AccountChainWorkflowService {
     }
 
     private void processWithdrawals(AccountChainProfile profile) {
-        if ("evm".equalsIgnoreCase(profile.getFamily())) {
-            withdrawalOrderRepository.markStaleSigningUnknown(profile.getChain(), Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : withdrawalOrderRepository.listByStatus(profile.getChain(),"BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new EvmSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),EvmSubmissionService.Kind.WITHDRAWAL);
-                    if (!evmTransactionService.recover(operation,profile.getChain())) evmTransactionService.releaseUnsigned(operation,profile.getChain());
-                }
-                catch (RuntimeException error) { log.warn("EVM withdrawal recovery pending: {}",pending.getOrderNo()); }
-            }
-        }
-        if ("TRON".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("TRON",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:withdrawalOrderRepository.listByStatus("TRON","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new TronSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),TronSubmissionService.Kind.WITHDRAWAL);
-                    if(!tronWorkflow.recover(operation)) tronWorkflow.releaseUnsigned(operation);
-                } catch(Exception error) {log.warn("TRON withdrawal recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("XRP".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("XRP",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:withdrawalOrderRepository.listByStatus("XRP","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new XrpSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),XrpSubmissionService.Kind.WITHDRAWAL);
-                    if(!xrpTransactionService.recover(operation)) xrpTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("XRPL withdrawal recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("HYPERCORE".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("HYPERCORE",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:withdrawalOrderRepository.listByStatus("HYPERCORE","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new HyperCoreSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),HyperCoreSubmissionService.Kind.WITHDRAWAL);
-                    if(!hyperCoreTransactionService.recover(operation)) hyperCoreTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("HyperCore withdrawal recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("SOLANA".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("SOLANA",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:withdrawalOrderRepository.listByStatus("SOLANA","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new SolanaSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),SolanaSubmissionService.Kind.WITHDRAWAL);
-                    if(!solanaTransactionService.recover(operation)) solanaTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("Solana withdrawal recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("APTOS".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("APTOS",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:withdrawalOrderRepository.listByStatus("APTOS","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new AptosSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),AptosSubmissionService.Kind.WITHDRAWAL);
-                    if(!aptosTransactionService.recover(operation)) aptosTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("Aptos withdrawal recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-
-        if ("SUI".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("SUI",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : withdrawalOrderRepository.listByStatus("SUI","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new SuiSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),SuiSubmissionService.Kind.WITHDRAWAL);
-                    if (!suiTransactionService.recover(operation)) suiTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("Sui recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("NEAR".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("NEAR",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : withdrawalOrderRepository.listByStatus("NEAR","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new NearOperation(pending.getTenantId(),pending.getOrderNo(),NearOperation.Kind.WITHDRAWAL);
-                    if (!nearTransactionService.recover(operation)) nearTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("NEAR recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("DOT".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("DOT",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : withdrawalOrderRepository.listByStatus("DOT","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new PolkadotSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),PolkadotSubmissionService.Kind.WITHDRAWAL);
-                    if (!polkadotTransactionService.recover(operation)) polkadotTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("NEAR recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("ADA".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("ADA",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : withdrawalOrderRepository.listByStatus("ADA","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new CardanoSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),CardanoSubmissionService.Kind.WITHDRAWAL);
-                    if (!cardanoTransactionService.recover(operation)) cardanoTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("Cardano recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("TON".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("TON",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : withdrawalOrderRepository.listByStatus("TON","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new TonSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),TonSubmissionService.Kind.WITHDRAWAL);
-                    if (!tonTransactionService.recover(operation)) tonTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("TON recovery pending: {}",pending.getOrderNo());}
-            }
-        }
-        if ("XMR".equals(profile.getChain())) {
-            withdrawalOrderRepository.markStaleSigningUnknown("XMR",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:withdrawalOrderRepository.listByStatus("XMR","BROADCAST_UNKgetOrderNo()WN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new MoneroSubmissionService.Operation(pending.getTenantId(),pending.getOrderNo(),MoneroSubmissionService.Kind.WITHDRAWAL);
-                    if(!moneroTransactionService.recover(operation))moneroTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error){log.warn("Monero original payment recovery pending: {}",pending.getOrderNo());}
-            }
-        }
+        recoverUnknownWithdrawals(profile);
         if (!runtimeConfigService.isTaskEnabled(profile.getChain(), WalletRuntimeConfigService.TASK_WITHDRAW)) {
             return;
         }
@@ -287,115 +178,7 @@ public class AccountChainWorkflowService {
         }
     }
     private void processCollections(AccountChainProfile profile) {
-        if ("evm".equalsIgnoreCase(profile.getFamily())) {
-            collectionRecordRepository.markStaleSigningUnknown(profile.getChain(),Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : collectionRecordRepository.listByStatus(profile.getChain(),"BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new EvmSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),EvmSubmissionService.Kind.COLLECTION);
-                    if (!evmTransactionService.recover(operation,profile.getChain())) evmTransactionService.releaseUnsigned(operation,profile.getChain());
-                }
-                catch (RuntimeException error) { log.warn("EVM collection recovery pending: {}",pending.getCollectionNo()); }
-            }
-        }
-        if ("TRON".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("TRON",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:collectionRecordRepository.listByStatus("TRON","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new TronSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),TronSubmissionService.Kind.COLLECTION);
-                    if(!tronWorkflow.recover(operation)) tronWorkflow.releaseUnsigned(operation);
-                } catch(Exception error) {log.warn("TRON collection recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("XRP".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("XRP",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:collectionRecordRepository.listByStatus("XRP","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new XrpSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),XrpSubmissionService.Kind.COLLECTION);
-                    if(!xrpTransactionService.recover(operation)) xrpTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("XRPL collection recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("HYPERCORE".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("HYPERCORE",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:collectionRecordRepository.listByStatus("HYPERCORE","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new HyperCoreSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),HyperCoreSubmissionService.Kind.COLLECTION);
-                    if(!hyperCoreTransactionService.recover(operation)) hyperCoreTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("HyperCore collection recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("SOLANA".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("SOLANA",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:collectionRecordRepository.listByStatus("SOLANA","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new SolanaSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),SolanaSubmissionService.Kind.COLLECTION);
-                    if(!solanaTransactionService.recover(operation)) solanaTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("Solana collection recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("APTOS".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("APTOS",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:collectionRecordRepository.listByStatus("APTOS","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new AptosSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),AptosSubmissionService.Kind.COLLECTION);
-                    if(!aptosTransactionService.recover(operation)) aptosTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error) {log.warn("Aptos collection recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("SUI".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("SUI",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : collectionRecordRepository.listByStatus("SUI","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new SuiSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),SuiSubmissionService.Kind.COLLECTION);
-                    if (!suiTransactionService.recover(operation)) suiTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("Sui recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("NEAR".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("NEAR",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : collectionRecordRepository.listByStatus("NEAR","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new NearOperation(pending.getTenantId(),pending.getCollectionNo(),NearOperation.Kind.COLLECTION);
-                    if (!nearTransactionService.recover(operation)) nearTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("NEAR recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("DOT".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("DOT",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : collectionRecordRepository.listByStatus("DOT","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new PolkadotSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),PolkadotSubmissionService.Kind.COLLECTION);
-                    if (!polkadotTransactionService.recover(operation)) polkadotTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("NEAR recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("ADA".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("ADA",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : collectionRecordRepository.listByStatus("ADA","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new CardanoSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),CardanoSubmissionService.Kind.COLLECTION);
-                    if (!cardanoTransactionService.recover(operation)) cardanoTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("Cardano collection recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("TON".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("TON",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for (var pending : collectionRecordRepository.listByStatus("TON","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation = new TonSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),TonSubmissionService.Kind.COLLECTION);
-                    if (!tonTransactionService.recover(operation)) tonTransactionService.releaseUnsigned(operation);
-                } catch (RuntimeException error) {log.warn("TON recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
-        if ("XMR".equals(profile.getChain())) {
-            collectionRecordRepository.markStaleSigningUnknown("XMR",Instant.now().minus(SIGNING_STALE_TIMEOUT));
-            for(var pending:collectionRecordRepository.listByStatus("XMR","BROADCAST_UNKNOWN",CONFIRM_LIMIT)) {
-                try {
-                    var operation=new MoneroSubmissionService.Operation(pending.getTenantId(),pending.getCollectionNo(),MoneroSubmissionService.Kind.COLLECTION);
-                    if(!moneroTransactionService.recover(operation))moneroTransactionService.releaseUnsigned(operation);
-                } catch(RuntimeException error){log.warn("Monero original payment recovery pending: {}",pending.getCollectionNo());}
-            }
-        }
+        recoverUnknownCollections(profile);
         if (!runtimeConfigService.isTaskEnabled(profile.getChain(), WalletRuntimeConfigService.TASK_COLLECTION)) {
             return;
         }
@@ -415,6 +198,109 @@ public class AccountChainWorkflowService {
             }
         }
     }
+    private void recoverUnknownWithdrawals(AccountChainProfile profile) {
+        if (!supportsUnknownRecovery(profile)) {
+            return;
+        }
+        withdrawalOrderRepository.markStaleSigningUnknown(profile.getChain(), Instant.now().minus(SIGNING_STALE_TIMEOUT));
+        for (var pending : withdrawalOrderRepository.listByStatus(profile.getChain(), "BROADCAST_UNKNOWN", CONFIRM_LIMIT)) {
+            recoverUnknownOperation(profile, pending.getTenantId(), pending.getOrderNo(), true);
+        }
+    }
+
+    private void recoverUnknownCollections(AccountChainProfile profile) {
+        if (!supportsUnknownRecovery(profile)) {
+            return;
+        }
+        collectionRecordRepository.markStaleSigningUnknown(profile.getChain(), Instant.now().minus(SIGNING_STALE_TIMEOUT));
+        for (var pending : collectionRecordRepository.listByStatus(profile.getChain(), "BROADCAST_UNKNOWN", CONFIRM_LIMIT)) {
+            recoverUnknownOperation(profile, pending.getTenantId(), pending.getCollectionNo(), false);
+        }
+    }
+
+    private static boolean supportsUnknownRecovery(AccountChainProfile profile) {
+        if ("evm".equalsIgnoreCase(profile.getFamily())) {
+            return true;
+        }
+        return switch (profile.getChain()) {
+            case "TRON", "XRP", "HYPERCORE", "SOLANA", "APTOS", "SUI", "NEAR", "DOT", "ADA", "TON", "XMR" -> true;
+            default -> false;
+        };
+    }
+
+    private void recoverUnknownOperation(AccountChainProfile profile, UUID tenantId, String referenceNo, boolean withdrawal) {
+        try {
+            if ("evm".equalsIgnoreCase(profile.getFamily())) {
+                var operation = new EvmSubmissionService.Operation(tenantId, referenceNo,
+                        withdrawal ? EvmSubmissionService.Kind.WITHDRAWAL : EvmSubmissionService.Kind.COLLECTION);
+                if (!evmTransactionService.recover(operation, profile.getChain())) {
+                    evmTransactionService.releaseUnsigned(operation, profile.getChain());
+                }
+                return;
+            }
+            switch (profile.getChain()) {
+                case "TRON" -> {
+                    var op = new TronSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? TronSubmissionService.Kind.WITHDRAWAL : TronSubmissionService.Kind.COLLECTION);
+                    if (!tronWorkflow.recover(op)) tronWorkflow.releaseUnsigned(op);
+                }
+                case "XRP" -> {
+                    var op = new XrpSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? XrpSubmissionService.Kind.WITHDRAWAL : XrpSubmissionService.Kind.COLLECTION);
+                    if (!xrpTransactionService.recover(op)) xrpTransactionService.releaseUnsigned(op);
+                }
+                case "HYPERCORE" -> {
+                    var op = new HyperCoreSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? HyperCoreSubmissionService.Kind.WITHDRAWAL : HyperCoreSubmissionService.Kind.COLLECTION);
+                    if (!hyperCoreTransactionService.recover(op)) hyperCoreTransactionService.releaseUnsigned(op);
+                }
+                case "SOLANA" -> {
+                    var op = new SolanaSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? SolanaSubmissionService.Kind.WITHDRAWAL : SolanaSubmissionService.Kind.COLLECTION);
+                    if (!solanaTransactionService.recover(op)) solanaTransactionService.releaseUnsigned(op);
+                }
+                case "APTOS" -> {
+                    var op = new AptosSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? AptosSubmissionService.Kind.WITHDRAWAL : AptosSubmissionService.Kind.COLLECTION);
+                    if (!aptosTransactionService.recover(op)) aptosTransactionService.releaseUnsigned(op);
+                }
+                case "SUI" -> {
+                    var op = new SuiSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? SuiSubmissionService.Kind.WITHDRAWAL : SuiSubmissionService.Kind.COLLECTION);
+                    if (!suiTransactionService.recover(op)) suiTransactionService.releaseUnsigned(op);
+                }
+                case "NEAR" -> {
+                    var op = new NearOperation(tenantId, referenceNo,
+                            withdrawal ? NearOperation.Kind.WITHDRAWAL : NearOperation.Kind.COLLECTION);
+                    if (!nearTransactionService.recover(op)) nearTransactionService.releaseUnsigned(op);
+                }
+                case "DOT" -> {
+                    var op = new PolkadotSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? PolkadotSubmissionService.Kind.WITHDRAWAL : PolkadotSubmissionService.Kind.COLLECTION);
+                    if (!polkadotTransactionService.recover(op)) polkadotTransactionService.releaseUnsigned(op);
+                }
+                case "ADA" -> {
+                    var op = new CardanoSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? CardanoSubmissionService.Kind.WITHDRAWAL : CardanoSubmissionService.Kind.COLLECTION);
+                    if (!cardanoTransactionService.recover(op)) cardanoTransactionService.releaseUnsigned(op);
+                }
+                case "TON" -> {
+                    var op = new TonSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? TonSubmissionService.Kind.WITHDRAWAL : TonSubmissionService.Kind.COLLECTION);
+                    if (!tonTransactionService.recover(op)) tonTransactionService.releaseUnsigned(op);
+                }
+                case "XMR" -> {
+                    var op = new MoneroSubmissionService.Operation(tenantId, referenceNo,
+                            withdrawal ? MoneroSubmissionService.Kind.WITHDRAWAL : MoneroSubmissionService.Kind.COLLECTION);
+                    if (!moneroTransactionService.recover(op)) moneroTransactionService.releaseUnsigned(op);
+                }
+                default -> { }
+            }
+        } catch (Exception error) {
+            log.warn("{} {} recovery pending: {}", profile.getChain(), withdrawal ? "withdrawal" : "collection", referenceNo);
+        }
+    }
+
     private void confirmCollections(AccountChainProfile profile) {
         for (ChainCollectionRecord record : collectionRecordRepository.listByStatus(profile.getChain(), "SENT", CONFIRM_LIMIT)) {
             try {

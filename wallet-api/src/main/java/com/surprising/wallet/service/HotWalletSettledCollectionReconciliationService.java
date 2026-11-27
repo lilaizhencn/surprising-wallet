@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class HotWalletSettledCollectionReconciliationService {
     private static final Logger LOG=LoggerFactory.getLogger(HotWalletSettledCollectionReconciliationService.class);
-    private Long cursor;
+    private final AtomicBoolean reconcileRunning=new AtomicBoolean(false);
+    private volatile Long cursor;
     private final CollectionRecordRepository collections;
     private final CustodyHotWalletRepository wallets;
     private final CustodyHotWalletInventoryObservationRepository observations;
@@ -63,27 +65,42 @@ public class HotWalletSettledCollectionReconciliationService {
                 principal.actorType().name(),principal.actorId().toString(),sourceIp);
     }
 
-    public synchronized void reconcilePending() {
-        var pending=collections.listConfirmedUnaccountedAfter(cursor,20);
-        if(pending.isEmpty() && cursor!=null) {
-            cursor=null;
-            pending=collections.listConfirmedUnaccountedAfter(null,20);
+    public void reconcilePending() {
+        if(!reconcileRunning.compareAndSet(false,true)) {
+            return;
         }
-        for(var row:pending) {
-            cursor=row.id();
-            try {
-                if(!ChainType.valueOf(row.chain()).isEvm())continue;
-                var target=wallets.list(row.tenantId(),row.chain()).stream()
-                        .filter(wallet->"ACTIVE".equals(wallet.status())
-                            && addresses.require(row.tenantId(),wallet.custodyAddressId())
-                                .address().equalsIgnoreCase(row.toAddress()))
-                        .findFirst().orElse(null);
-                if(target!=null)reconcileOriginal(row.tenantId(),target.id(),row.collectionNo(),
-                        "SYSTEM","finalized-collection-reconciliation",null);
-            } catch(RuntimeException failure) {
-                LOG.warn("Confirmed hot collection remains charged: tenant={}, collection={}, reason={}",
-                        row.tenantId(),row.collectionNo(),failure.getMessage());
+        try {
+            var pending=collections.listConfirmedUnaccountedAfter(cursor,20);
+            if(pending.isEmpty() && cursor!=null) {
+                cursor=null;
+                pending=collections.listConfirmedUnaccountedAfter(null,20);
             }
+            for(var row:pending) {
+                cursor=row.id();
+                reconcilePendingCollection(row.tenantId(),row.chain(),row.toAddress(),row.collectionNo());
+            }
+        } finally {
+            reconcileRunning.set(false);
+        }
+    }
+
+    private void reconcilePendingCollection(UUID tenantId,String chain,String toAddress,String collectionNo) {
+        try {
+            if(!ChainType.valueOf(chain).isEvm()) {
+                return;
+            }
+            var target=wallets.list(tenantId,chain).stream()
+                    .filter(wallet->"ACTIVE".equals(wallet.status())
+                        && addresses.require(tenantId,wallet.custodyAddressId())
+                            .address().equalsIgnoreCase(toAddress))
+                    .findFirst().orElse(null);
+            if(target!=null) {
+                reconcileOriginal(tenantId,target.id(),collectionNo,
+                        "SYSTEM","finalized-collection-reconciliation",null);
+            }
+        } catch(RuntimeException failure) {
+            LOG.warn("Confirmed hot collection remains charged: tenant={}, collection={}, reason={}",
+                    tenantId,collectionNo,failure.getMessage());
         }
     }
 

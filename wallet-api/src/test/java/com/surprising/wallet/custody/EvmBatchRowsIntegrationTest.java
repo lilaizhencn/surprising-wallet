@@ -112,7 +112,7 @@ class EvmBatchRowsIntegrationTest {
         assertEquals(custodyWithdrawal, item.custodyWithdrawalId());
         assertTrue(items.listByBatch(UUID.randomUUID(), parent).isEmpty());
         assertTrue(items.listSubmittedByWithdrawal(tenant, order.getId()).isEmpty());
-        items.markSigned(tenant, parent, 1);
+        items.markSigned(tenant, parent);
         items.markSubmitted(tenant, parent);
         assertEquals(java.util.List.of(parent), items.listSubmittedByWithdrawal(tenant, order.getId()));
         assertTrue(items.listSubmittedByWithdrawal(UUID.randomUUID(), order.getId()).isEmpty());

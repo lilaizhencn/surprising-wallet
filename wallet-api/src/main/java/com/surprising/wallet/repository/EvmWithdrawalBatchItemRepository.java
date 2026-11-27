@@ -1,6 +1,5 @@
 package com.surprising.wallet.repository;
 
-import com.surprising.wallet.chain.evm.Evm7702PayoutReceiptParser;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.math.BigInteger;
@@ -47,7 +46,7 @@ public class EvmWithdrawalBatchItemRepository {
     }
 
     /** 将全部提现批次项标记为已签名。 */
-    public int markSigned(UUID tenantId, UUID batchId, int expectedCount) {
+    public int markSigned(UUID tenantId, UUID batchId) {
         return jdbc.update("""
                 update evm_withdrawal_batch_item set status = 'SIGNED', updated_at = now()
                  where tenant_id = ? and batch_id = ? and status = 'CREATED'
@@ -82,13 +81,12 @@ public class EvmWithdrawalBatchItemRepository {
 
     /** 更新提现批次项执行结果。 */
     public int markResult(UUID tenantId, UUID batchId, int itemIndex,
-                          Evm7702PayoutReceiptParser.ItemResult result, String status) {
+                          BigInteger actualReceivedAtomic, long logIndex, String errorHash, String status) {
         return jdbc.update("""
                 update evm_withdrawal_batch_item set actual_received_atomic = ?, status = ?, log_index = ?,
                     error_hash = ?, updated_at = now()
                  where tenant_id = ? and batch_id = ? and item_index = ? and status = 'SUBMITTED'
-                """, result.actualReceived(), status, (long) result.logIndex(),
-                result.success() ? null : result.errorHash(), tenantId, batchId, itemIndex);
+                """, actualReceivedAtomic, status, logIndex, errorHash, tenantId, batchId, itemIndex);
     }
 
     /** 统计订单历史失败项数量。 */

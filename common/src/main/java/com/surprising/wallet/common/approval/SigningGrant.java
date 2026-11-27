@@ -1,6 +1,5 @@
 package com.surprising.wallet.common.approval;
 
-import com.surprising.wallet.common.approval.SigningAuthorization;
 import java.time.Instant;
 import java.util.UUID;
 

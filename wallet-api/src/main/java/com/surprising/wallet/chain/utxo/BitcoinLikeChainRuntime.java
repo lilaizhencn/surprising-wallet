@@ -34,6 +34,8 @@ import org.bitcoinj.base.LegacyAddress;
 import org.bitcoinj.base.exceptions.AddressFormatException;
 import org.bitcoinj.core.NetworkParameters;
 import org.bitcoinj.core.Transaction;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +45,7 @@ import org.springframework.util.StringUtils;
 /** Bitcoin-like 地址派生、地址校验、完整区块/交易观察和签名广播；账务由应用用例编排。 */
 @Service
 public class BitcoinLikeChainRuntime {
+    private static final Logger log = LoggerFactory.getLogger(BitcoinLikeChainRuntime.class);
 
     private final ChainProfileRepository chainProfileRepository;
     private final ChainAssetRepository chainAssetRepository;
@@ -282,10 +285,14 @@ public class BitcoinLikeChainRuntime {
         } catch (JsonRpcClientException e) {
             try {
                 return command(chainType).getRawTransaction(txid, 1);
-            } catch (Throwable retryError) {
+            } catch (Exception retryError) {
+                log.debug("Failed to fetch raw transaction (verbosity=1): chain={} txid={} reason={}",
+                        chainType, txid, retryError.getMessage());
                 return null;
             }
-        } catch (Throwable e) {
+        } catch (Exception e) {
+            log.debug("Failed to fetch raw transaction: chain={} txid={} reason={}",
+                    chainType, txid, e.getMessage());
             return null;
         }
     }

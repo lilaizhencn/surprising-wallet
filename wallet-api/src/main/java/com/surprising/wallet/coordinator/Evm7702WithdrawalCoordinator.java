@@ -159,7 +159,9 @@ public class Evm7702WithdrawalCoordinator {
                 throw new IllegalStateException("payout result identity does not match persisted withdrawal");
             }
             if (result.success()) {
-                if (batchItemRepository.markResult(batch.tenantId(), batch.batchId(), index, result, "CONFIRMED") != 1) {
+                if (batchItemRepository.markResult(
+                        batch.tenantId(), batch.batchId(), index,
+                        result.actualReceived(), result.logIndex(), null, "CONFIRMED") != 1) {
                     throw new IllegalStateException("payout item completion transition failed");
                 }
                 if (!settlements.confirm(batch.tenantId(), batch.chain(), item.orderNo(), txHash)) {
@@ -169,7 +171,9 @@ public class Evm7702WithdrawalCoordinator {
                 failures++;
                 int attempts = batchItemRepository.countFailedAttempts(item.withdrawalOrderId()) + 1;
                 String nextItemStatus = attempts >= MAX_ITEM_FAILURES ? "FAILED" : "RETRYABLE";
-                if (batchItemRepository.markResult(batch.tenantId(), batch.batchId(), index, result, nextItemStatus) != 1) {
+                if (batchItemRepository.markResult(
+                        batch.tenantId(), batch.batchId(), index,
+                        result.actualReceived(), result.logIndex(), result.errorHash(), nextItemStatus) != 1) {
                     throw new IllegalStateException("failed payout item transition failed");
                 }
                 String error = "EIP-7702 payout item failed: " + result.errorHash() + " (attempt " + attempts + "/" + MAX_ITEM_FAILURES + ")";
@@ -534,7 +538,7 @@ public class Evm7702WithdrawalCoordinator {
                 attempt.maxPriorityFeePerGas()) != 1) {
             throw new IllegalStateException("payout batch is not lock-owned for signing");
         }
-        if (batchItemRepository.markSigned(batch.tenantId(), batch.id(), batch.items().size()) != batch.items().size()) {
+        if (batchItemRepository.markSigned(batch.tenantId(), batch.id()) != batch.items().size()) {
             throw new IllegalStateException("not all payout items were prepared for signing");
         }
         batchAttemptRepository.insert(
