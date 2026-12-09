@@ -4,7 +4,7 @@
 
 Surprising Wallet is a multi-tenant blockchain custody platform for exchanges, payment providers, and digital-asset businesses. It provides tenant-isolated deposit addresses, chain monitoring, confirmations, ledger posting, withdrawals, collection, gas accounting, audit trails, and signed webhooks behind one operational control plane.
 
-The project is built for controlled custody operations: PostgreSQL is the source of truth for balances and workflow state, PGMQ transports signing work within the same database, and every enabled chain and asset is controlled through database configuration.
+PostgreSQL is the source of truth for balances and workflow state. PGMQ transports signing work in that same database. Every enabled chain and asset is controlled through database configuration.
 
 ## Supported Chains
 
@@ -76,20 +76,21 @@ Icons are loaded from each project's official website favicon. Every icon and ne
 
 ```mermaid
 flowchart LR
-    subgraph Runtime["One executable Java API JAR"]
+    subgraph Runtime["wallet-api"]
     API
     Services
     Adapters
     end
-    Tenant[Tenants / Console / API clients] --> API[wallet-api<br/>Spring MVC control plane]
+    Tenant[Tenants / Console / API clients] --> API[Spring MVC control plane]
     API --> Services[Application services<br/>workflows · jobs · state transitions]
     Services --> Adapters[Chain adapters<br/>RPC · scanners · signing · broadcast]
     Adapters --> Networks[(Supported networks)]
-    Services --> PostgreSQL[(PostgreSQL<br/>ledger · custody state · leases · audit)]
+    Services --> PostgreSQL[(PostgreSQL<br/>ledger · custody state · audit)]
     Services --> PGMQ[(PGMQ<br/>durable signing queues)]
     PGMQ --- PostgreSQL
     PGMQ --> Services
     Services <-->|mTLS| MPC[Independent MPC holders<br/>2-of-3 · cb-mpc / native Monero]
+    Services <-->|mTLS proofs| Approval[wallet-approval<br/>independent review process]
     API --> Common[common]
     API --> SDKs[chain-sdks]
 ```
@@ -97,26 +98,25 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `wallet-api` | Spring MVC API and console, scheduled jobs, custody workflows, chain adapters, repositories, gas accounting, webhooks, and startup validation. |
+| `wallet-approval` | Separate process, identity, and database role for withdrawal review and signing proofs. |
 | `common` | Shared chain and asset contracts, MPC transport and signing DTOs, and cross-module infrastructure. |
-| `chain-sdks` | Bitcoin-like, TRON, RPC, UTXO, BIP32, Ed25519, and Protobuf based SDK components. |
-| `resources/infra/mpc-signer` | Independent native signing service; each holder keeps its own encrypted share. Monero uses its native multisig protocol. |
+| `chain-sdks` | Bitcoin-like, TRON, RPC, UTXO, BIP32, Ed25519, and Protobuf SDK components. |
+| `resources/infra/mpc-signer` | Independent native signing service. Each holder keeps its own encrypted share. Monero uses its native multisig protocol. |
 
-The Java dependency direction is `wallet-api → common, chain-sdks`. The API calls the independent native holders over mTLS. Inside `wallet-api`, controllers and jobs handle boundaries and scheduling; services own workflows; chain, gateway, coordinator, repository, and configuration packages implement the domain and infrastructure layers. Each SQL repository is responsible for one table.
+Java dependencies are `wallet-api → common, chain-sdks` and `wallet-approval → common, chain-sdks`. The API calls the native holders and the approval service over mTLS. Inside `wallet-api`, controllers and jobs handle request boundaries and scheduling. Services own workflows. Each SQL repository is responsible for one table. See [architecture](resources/docs/zh/architecture.md).
 
-## Deployment
-
-### Requirements
+## Requirements
 
 - JDK 27
 - Maven 3.9+
-- Spring Boot 4.1.2 / Spring Cloud 2025.1.4（统一由根 `pom.xml` 管理）
+- Spring Boot 4.2.0 and Spring Cloud 2026.0.0, both managed by the root `pom.xml`
 - PostgreSQL 17 or newer (local integration tests use the installed PostgreSQL 18)
-- PGMQ extension with `send` headers, `read_ct`, `archive`, and `set_vt` APIs (including Supabase's PGMQ 1.5.1)
+- PGMQ with `send` headers, `read_ct`, `archive`, and `set_vt` (including Supabase PGMQ 1.5.1)
 - Node.js only for the Polkadot runtime bridge and selected test infrastructure
 
-### Local development or a disposable test database
+## Run locally
 
-The repository has one canonical database file. It is destructive by design and must be used only with a new or disposable database. The file enables and validates the available PGMQ extension before dropping application tables. Initialize as a database administrator, then provision separate restricted Wallet and approval runtime roles.
+`resources/docs/db/surprising-wallet-init-pgsql.sql` is the only database baseline. It is destructive: it enables PGMQ, then drops application tables. Use it only on a new or disposable database. Initialize as a database administrator, then provision separate restricted Wallet and approval roles.
 
 ```bash
 createdb -h 127.0.0.1 -p 5432 surprising_wallet_test_local
@@ -127,66 +127,49 @@ mvn -pl wallet-api -am clean package
 java -jar wallet-api/target/wallet-api-1.0.0-SNAPSHOT.jar
 ```
 
-Configure API queue access as described in [startup and testing](resources/docs/zh/startup-and-testing.md#pgmq-队列运行与验证). Native holders do not access PostgreSQL or PGMQ.
+Queue grants for the API role are in [Startup and testing](resources/docs/zh/startup-and-testing.md#pgmq-队列运行与验证). Native holders do not use PostgreSQL or PGMQ.
 
-Disable the development faucet with `SW_WALLET_DEV_FAUCET_ENABLED=false` unless its funding configuration is complete.
+Set the database, custody master key, platform administrator, MPC transport, CORS, and chain RPC configuration before startup. Keep private keys, seed phrases, production credentials, and RPC secrets out of Git.
 
-Set the database, custody master key, platform administrator, MPC transport, CORS, and chain RPC configuration before starting the services. Do not put private keys, seed phrases, production credentials, or RPC secrets in Git.
+`wallet-api` runs the API and chain jobs. `wallet-approval` is a second process; see [wallet-approval/README.md](wallet-approval/README.md). Run three native holders separately, each with its own storage, encryption key, and mTLS identity.
 
-Only `wallet-api` produces an executable JAR. It runs the API and chain jobs without wallet Seeds or local wallet private keys. Run three native holders separately with their own storage, encryption key, and mTLS identity.
+Configure `SW_MPC_CA_FILE`, `SW_MPC_CLIENT_CERTIFICATE_FILE`, `SW_MPC_CLIENT_PRIVATE_KEY_FILE`, and `SW_MPC_NODE_{1,2,3}_ID` / `_URL`. The transport private key authenticates the API. Signing shares stay on the holders. Missing MPC configuration fails startup. Holder setup is in [native service operations](resources/infra/mpc-signer/OPERATIONS.md).
 
-Configure `SW_MPC_CA_FILE`, `SW_MPC_CLIENT_CERTIFICATE_FILE`, `SW_MPC_CLIENT_PRIVATE_KEY_FILE`, and `SW_MPC_NODE_{1,2,3}_ID` / `_URL`. The transport private key authenticates the API; wallet signing shares stay with the holders. Missing MPC configuration fails startup. See [native service configuration and recovery](resources/infra/mpc-signer/OPERATIONS.md) for holder setup and material preservation. A same-host cold restore has passed; Linux artifact verification has also passed; final all-chain regression remains a release requirement for this branch.
+Leave `SW_WALLET_DEV_FAUCET_ENABLED=false` unless the development faucet funding configuration is complete.
 
-### Linux systemd deployment
+## Deploy
 
-The repository includes the API unit under `resources/infra/systemd/`. The native holder has a separate executable and configuration as described in its operations guide.
+### systemd
 
-1. Provision PostgreSQL 17 or newer with a compatible PGMQ extension. On a self-managed PostgreSQL server, install the extension files before running the initialization SQL (this example uses PGMQ 1.11.1):
+Service units are in `resources/infra/systemd/`. On a new host:
 
-   ```bash
-   git clone --depth 1 --branch v1.11.1 https://github.com/pgmq/pgmq.git /tmp/wallet-pgmq
-   make -C /tmp/wallet-pgmq/pgmq-extension
-   make -C /tmp/wallet-pgmq/pgmq-extension install
-   ```
-2. Initialize a new database with `resources/docs/db/surprising-wallet-init-pgsql.sql`.
-   On Supabase, use a new dedicated project/database: the baseline deletes existing application tables and the role provisioning script changes schema owners and grants. Validate that the project permits those role changes before storing wallet funds.
-3. Install `/etc/surprising-wallet/wallet.env` with API configuration and the authorized MPC transport identity.
-4. Configure the three independent native holders, keeping each holder's secrets and storage separate.
-5. Install `surprising-wallet.service`, which runs `current/wallet-server.jar`, and validate the API and MPC configuration in an isolated environment before activation.
+1. Install PostgreSQL 17 or newer and a compatible PGMQ extension. Self-managed install steps are in [Startup and testing](resources/docs/zh/startup-and-testing.md#3-pgmq).
+2. Initialize a new database with `resources/docs/db/surprising-wallet-init-pgsql.sql`. On Supabase, use a new project: the baseline deletes application tables, and role provisioning changes schema owners and grants.
+3. Install `/etc/surprising-wallet/wallet.env` with the API configuration and the MPC transport identity.
+4. Configure the three native holders, each with its own secrets and storage.
+5. Install `surprising-wallet.service`, which runs `current/wallet-server.jar`, as the unprivileged `wallet` user. The health endpoint is `/actuator/health`.
 
-The service units run as the unprivileged `wallet` user. The API health endpoint is `/actuator/health`.
+### Automatic updates
 
-### Automated backend deployment
+`surprising-wallet-auto-update.timer` runs `scripts/deploy/backend-auto-update.sh` every five minutes. It fast-forwards `/opt/surprising-wallet-source` to `origin/master` and builds only when that commit is not the deployed release. Database and chain integration tests are excluded. The `wallet-build` account owns the checkout and Maven cache and has no wallet secrets. A failed build leaves the running service in place.
 
-The server runs `scripts/deploy/backend-auto-update.sh` every five minutes via `surprising-wallet-auto-update.timer`. It runs `git pull --ff-only origin master` in `/opt/surprising-wallet-source` and compares HEAD with the deployed release. Only a new, undeployed commit triggers a JDK 27/Maven build and unit tests (database/chain integration tests are excluded). The isolated `wallet-build` account owns the checkout and Maven cache; it has no SSH access or wallet secrets. Failed builds leave the running service untouched and retry on the next check. The GitHub workflow validates builds without logging into the host; no GitHub deployment SSH key or repository secret is needed for this public repository.
-
-Install JDK 27, Maven and Git, then run as root:
-
-```bash
-useradd --system --create-home --home-dir /var/lib/wallet-build --shell /sbin/nologin wallet-build
-install -d -o wallet-build -g wallet-build -m 0755 /opt/surprising-wallet-source
-runuser -u wallet-build -- git clone --single-branch --branch master https://github.com/lilaizhencn/surprising-wallet.git /opt/surprising-wallet-source
-install -m 0750 /opt/surprising-wallet-source/scripts/deploy/backend-auto-update.sh /usr/local/sbin/surprising-wallet-auto-update
-install -m 0644 /opt/surprising-wallet-source/resources/infra/systemd/surprising-wallet-auto-update.{service,timer} /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now surprising-wallet-auto-update.timer
-```
-
-`journalctl -u surprising-wallet-auto-update.service` shows pull/build/deployment results. Run `systemctl start surprising-wallet-auto-update.service` to check immediately. The deployment lock prevents overlapping runs; local tracked source changes or a diverged branch stop deployment. The updater limits Maven/compiler/test heaps to fit the small host. PostgreSQL and HTTP bind to loopback; Nginx provides the public entry point.
-
-The activation script checks database prerequisites, stages an immutable release, updates the unit, and verifies health. A failed activation restores the previous JAR and unit when available. Environment files and databases are never replaced by automatic deployment; configuration changes require their own backups. The API unit caps the heap at 640 MiB. To pause automatic updates, run `systemctl stop surprising-wallet-auto-update.timer`. To restore a compatible previous API release, stop the timer, repoint `/opt/surprising-wallet-backend/current` to its saved release directory, and restart `surprising-wallet.service`. Keep the latest database and holder records, and use native binaries that understand the current REFRESH fence and epoch state.
-
-The canonical initialization SQL is applied only once to a new, explicitly provisioned database. Never run it during automatic deployment. Supply `SW_CUSTODY_SECRET_MASTER_KEY` and the MPC transport configuration; development faucet jobs are disabled by default.
+Install JDK 27, Maven, and Git, then install the script and the unit files from `resources/infra/systemd/`. `journalctl -u surprising-wallet-auto-update.service` shows the result. `systemctl stop surprising-wallet-auto-update.timer` pauses updates. Automatic deployment leaves environment files and databases unchanged, and it does not apply the initialization SQL. Activation and rollback are in `scripts/deploy/backend-deploy.sh`.
 
 ### Logs and monitoring
 
-Application logs rotate daily or at 20 MB and are compressed: INFO/WARN archives keep up to 14 days/512 MB, ERROR archives up to 30 days/128 MB. A Python/systemd monitor checks resources, services, HTTPS, PostgreSQL, PGMQ and errors every minute, sending Telegram alerts, recovery notices and a daily summary. Monitoring runs independently of the wallet JVM on the same host and sends directly to Telegram. A full host outage prevents this local monitor from sending alerts. See [operations and monitoring](resources/docs/zh/operations-monitoring.md) for installation, thresholds and rollback.
+Application logs rotate daily or at 20 MB. A host monitor checks services, HTTPS, PostgreSQL, PGMQ, and errors. Thresholds, alerts, and rollback are in [Operations and monitoring](resources/docs/zh/operations-monitoring.md).
 
+## Documentation
 
-### 提现与交易端资金闭环
+Longer guides live under `resources/docs/zh` and are written in Chinese. [resources/docs/README_CN.md](resources/docs/README_CN.md) is the index.
 
-提现创建的永久幂等受理在可变条件前重放；`POST /custody/api/v1/withdrawals/resolve` 只能返回已接受请求或永久拒绝尚未受理的键，不能依赖 HTTP 错误或查询缺失退款。普通 EVM 广播前持久化 nonce、签名字节与业务哈希，故障仅重播同一笔交易；确认失败释放本金并独立结算实际 Gas。完整流程见 [系统代码流程](resources/docs/zh/system-code-flow.md)。
-
-升级存量数据库使用 `resources/docs/db/wallet-withdrawal-closure-upgrade.sql`，必须先停止新提现/签名。旧未知广播不能自动改为失败；缺失受理凭据仍保留原业务单保护，不允许生成错误退款证明。HTTP 金额统一为无损十进制字符串；提现在冻结前验证链精度及 NUMERIC(78,18) 存储范围。
-
-资金池提现：交易所经 Core 可用余额授权后，以租户同链同资产本金池出款，独立保存提现用户。Gas 余额不参与本金；平台费用按原报价内扣，仅确认后入账。托管控制台地址出款须明确提现用户标识。
+| Topic | Document |
+|---|---|
+| Startup, tests, and PGMQ | [startup-and-testing.md](resources/docs/zh/startup-and-testing.md) |
+| Architecture | [architecture.md](resources/docs/zh/architecture.md) |
+| Custody flows | [system-code-flow.md](resources/docs/zh/system-code-flow.md) |
+| Multi-tenant custody | [multi-tenant-custody.md](resources/docs/zh/multi-tenant-custody.md) |
+| Database baseline and upgrades | [database.md](resources/docs/zh/database.md) |
+| Custody API | [custody-v1.yaml](resources/docs/openapi/custody-v1.yaml) |
+| Operations and monitoring | [operations-monitoring.md](resources/docs/zh/operations-monitoring.md) |
+| Native signer operations | [OPERATIONS.md](resources/infra/mpc-signer/OPERATIONS.md) |
