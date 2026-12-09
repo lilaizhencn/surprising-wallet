@@ -127,7 +127,7 @@ mvn -pl wallet-api -am clean package
 java -jar wallet-api/target/wallet-api-1.0.0-SNAPSHOT.jar
 ```
 
-Queue grants for the API role are in [Startup and testing](resources/docs/zh/startup-and-testing.md#pgmq-队列运行与验证). Native holders do not use PostgreSQL or PGMQ.
+Queue grants for the API role are in [Startup and testing](resources/docs/zh/startup-and-testing.md). Native holders do not use PostgreSQL or PGMQ.
 
 Set the database, custody master key, platform administrator, MPC transport, CORS, and chain RPC configuration before startup. Keep private keys, seed phrases, production credentials, and RPC secrets out of Git.
 
@@ -161,7 +161,7 @@ Application logs rotate daily or at 20 MB. A host monitor checks services, HTTPS
 
 ## Documentation
 
-Longer guides live under `resources/docs/zh` and are written in Chinese. [resources/docs/README_CN.md](resources/docs/README_CN.md) is the index.
+Longer guides are under `resources/docs/zh`. [resources/docs/README_CN.md](resources/docs/README_CN.md) is the index.
 
 | Topic | Document |
 |---|---|
