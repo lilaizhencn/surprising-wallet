@@ -30,6 +30,8 @@ psql -h 127.0.0.1 -p 5432 -d surprising_wallet_test_manual_init -X -v ON_ERROR_S
 
 失败刷新即时阻断路由还需执行 `scripts/ops/upgrade-hot-wallet-inventory-invalidation.sql`，增加可清除的 `invalidated_at` 标记。该脚本可重复执行，不会抹除旧观察；新后台刷新只在原观察未被并发更新时置失效标记。
 
+提现永久受理回执和资金池字段使用 `../db/wallet-withdrawal-closure-upgrade.sql`。执行前停止新提现和签名。脚本保留既有状态：不把未知广播改为失败，也不释放本金。已受理但缺少永久回执的旧订单仍按原业务单核对，不能补写拒绝或退款证明。新库只使用初始化基线，不执行该脚本。
+
 ## 种子数据范围
 
 初始化文件包含 `chain_profile`、`chain_asset`、`token_config`、`wallet_system_config`、`chain_rpc_node` 的静态配置数据。Java 不加载钱包根 Seed；联合公钥与版本、签名请求和尝试由四张 `wallet_mpc_*` 表保存，私有份额留在独立持有者。MPC 通信配置通过 Spring `sw.wallet.mpc` 加载。
