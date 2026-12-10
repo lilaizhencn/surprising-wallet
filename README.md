@@ -1,8 +1,10 @@
 # Surprising Wallet
 
-> **Official Website**: [TokDou](https://tokdou.com) ([English](https://tokdou.com/en)) · **Product**: [custody.tokdou.com](https://custody.tokdou.com) · **Tenant Demo**: [tenant-demo.tokdou.com](https://tenant-demo.tokdou.com/) · **Technical Guides**: [Bitcoin Wallet & UTXO](https://tokdou.com/en/tutorials/bitcoin-public-chain-beginner-guide) | [Ethereum & EVM Custody](https://tokdou.com/en/tutorials/ethereum-evm-chain-beginner-guide)
+> **Official Website**: [TokDou](https://tokdou.com) ([English](https://tokdou.com/en)) · **Product**: [custody.tokdou.com](https://custody.tokdou.com) · **Frontend**: [surprising-wallet-web](https://github.com/lilaizhencn/surprising-wallet-web) · **Tenant Demo**: [tenant-demo.tokdou.com](https://tenant-demo.tokdou.com/) · **Technical Guides**: [Bitcoin Wallet & UTXO](https://tokdou.com/en/tutorials/bitcoin-public-chain-beginner-guide) | [Ethereum & EVM Custody](https://tokdou.com/en/tutorials/ethereum-evm-chain-beginner-guide)
 
 Surprising Wallet is a multi-tenant blockchain custody platform for exchanges, payment providers, and digital-asset businesses. It provides tenant-isolated deposit addresses, chain monitoring, confirmations, ledger posting, withdrawals, collection, gas accounting, audit trails, and signed webhooks behind one operational control plane.
+
+The public product site and operational Console are the separate frontend, [surprising-wallet-web](https://github.com/lilaizhencn/surprising-wallet-web).
 
 PostgreSQL is the source of truth for balances and workflow state. PGMQ transports signing work in that same database. Every enabled chain and asset is controlled through database configuration.
 
@@ -173,3 +175,4 @@ Longer guides are under `resources/docs/zh`. [resources/docs/README_CN.md](resou
 | Custody API | [custody-v1.yaml](resources/docs/openapi/custody-v1.yaml) |
 | Operations and monitoring | [operations-monitoring.md](resources/docs/zh/operations-monitoring.md) |
 | Native signer operations | [OPERATIONS.md](resources/infra/mpc-signer/OPERATIONS.md) |
+| Frontend | [surprising-wallet-web](https://github.com/lilaizhencn/surprising-wallet-web) |
