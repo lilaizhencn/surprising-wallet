@@ -18,4 +18,4 @@ with urllib.request.urlopen(endpoint.rstrip('/')+'/getMasterchainInfo',timeout=1
     if not data.get('ok') or data.get('result',{}).get('last',{}).get('seqno',0)<=0:
         raise SystemExit('The isolated TON node has no confirmed blocks')
 HEALTH
-exec bash "$TON_FLOW_ROOT/mpc-signer/test-wallet-service.sh" "$@"
+exec bash "$TON_FLOW_ROOT/mpc-signer/scripts/test-wallet-service.sh" "$@"

@@ -26,4 +26,4 @@ with urllib.request.urlopen(sys.argv[1], timeout=5) as response:
     if json.load(response).get('chain_id') != 4:
         raise SystemExit('Aptos acceptance requires local chain ID 4')
 HEALTH
-exec bash "$APTOS_FLOW_ROOT/mpc-signer/test-wallet-service.sh" "$@"
+exec bash "$APTOS_FLOW_ROOT/mpc-signer/scripts/test-wallet-service.sh" "$@"

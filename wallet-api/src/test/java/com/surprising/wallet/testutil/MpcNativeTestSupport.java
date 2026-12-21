@@ -43,7 +43,7 @@ public final class MpcNativeTestSupport implements AutoCloseable {
             }
         }
         String directory = System.getenv("SW_TEST_MPC_DIRECTORY");
-        if (directory == null || directory.isBlank()) throw new IllegalStateException("Run chain acceptance through mpc-signer/with-test-nodes.py");
+        if (directory == null || directory.isBlank()) throw new IllegalStateException("Run chain acceptance through mpc-signer/scripts/with-test-nodes.py");
         var root = Path.of(directory);
         var config = json.readTree(Files.readAllBytes(root.resolve("java-probe.json")));
         tenant = UUID.fromString(config.path("tenantId").asText());

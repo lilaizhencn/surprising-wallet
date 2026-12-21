@@ -6,4 +6,4 @@ umask 077
 CARDANO_FLOW_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 : "${MPC_CARDANO_TEST_FIXTURE:?Set the protected isolated Cardano administrator fixture descriptor}"
 export MPC_CARDANO_TEST_FIXTURE
-exec bash "$CARDANO_FLOW_ROOT/mpc-signer/test-wallet-service.sh" "$@"
+exec bash "$CARDANO_FLOW_ROOT/mpc-signer/scripts/test-wallet-service.sh" "$@"

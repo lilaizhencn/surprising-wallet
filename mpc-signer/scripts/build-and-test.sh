@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MPC_SOURCE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+MPC_SOURCE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 MPC_BUILD_DIR=${MPC_BUILD_DIR:-/tmp/surprising-wallet-mpc-build}
 MPC_CMAKE=${MPC_CMAKE:-cmake}
 MPC_CTEST=${MPC_CTEST:-ctest}

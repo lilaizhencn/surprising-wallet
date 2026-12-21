@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 command -v anvil >/dev/null || { printf 'Anvil is required for the native EVM transaction probe\n' >&2; exit 1; }
 
-MPC_WALLET_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+MPC_WALLET_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$MPC_WALLET_ROOT/resources/scripts/regtest/local-postgres.sh"
 MPC_WALLET_DATABASE="surprising_wallet_test_mpc_$$"
 cleanup() {
@@ -40,6 +40,6 @@ if not classpath or not (root / 'wallet-api/target/test-classes/com/surprising/w
     raise SystemExit('Compiled wallet native probe and actual reactor classpath are required')
 env = os.environ.copy()
 env['MPC_WALLET_TEST_CLASSPATH'] = classpath
-result = subprocess.run(['bash', str(root / 'mpc-signer/build-and-test.sh')], env=env)
+result = subprocess.run(['bash', str(root / 'mpc-signer/scripts/build-and-test.sh')], env=env)
 raise SystemExit(result.returncode)
 VERIFY

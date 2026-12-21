@@ -7,9 +7,9 @@ EVM_MATRIX_ROOT=$(git rev-parse --show-toplevel)
 if [[ -z "${SW_TEST_MPC_DIRECTORY:-}" ]]; then
   EVM_MATRIX_MPC_BINARY=${MPC_NATIVE_BINARY:-${MPC_BUILD_DIR:-/tmp/surprising-wallet-mpc-build}/wallet-mpc-signer}
   if [[ ! -x "$EVM_MATRIX_MPC_BINARY" ]]; then
-    bash "$EVM_MATRIX_ROOT/mpc-signer/build-and-test.sh"
+    bash "$EVM_MATRIX_ROOT/mpc-signer/scripts/build-and-test.sh"
   fi
-  exec python3 "$EVM_MATRIX_ROOT/mpc-signer/with-test-nodes.py" \
+  exec python3 "$EVM_MATRIX_ROOT/mpc-signer/scripts/with-test-nodes.py" \
     "$EVM_MATRIX_MPC_BINARY" bash "${BASH_SOURCE[0]}" "$@"
 fi
 EVM_MATRIX_HARDHAT_ROOT="$EVM_MATRIX_ROOT/resources/infra/evm-fork"

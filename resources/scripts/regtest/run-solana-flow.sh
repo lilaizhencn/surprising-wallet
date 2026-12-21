@@ -20,4 +20,4 @@ with urllib.request.urlopen(request, timeout=5) as response:
     if json.load(response).get('result') != 'ok':
         raise SystemExit('Agave test validator is not healthy')
 HEALTH
-exec bash "$SOLANA_FLOW_ROOT/mpc-signer/test-wallet-service.sh" "$@"
+exec bash "$SOLANA_FLOW_ROOT/mpc-signer/scripts/test-wallet-service.sh" "$@"

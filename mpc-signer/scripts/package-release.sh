@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-MPC_PACKAGE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+MPC_PACKAGE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 : "${MPC_BUILD_DIR:?set MPC_BUILD_DIR to the configured native build directory}"
 MPC_CMAKE=${MPC_CMAKE:-cmake}
 [[ $# -eq 1 && $1 = /* && $1 == *.tar.gz && ! -e $1 ]] || {
