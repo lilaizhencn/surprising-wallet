@@ -282,7 +282,7 @@ Java dependencies are `wallet-api â†’ common, chain-sdks` and `wallet-approval â
 
 - JDK 27
 - Maven 3.9+
-- Spring Boot 4.2.0, managed by the root `pom.xml`
+- Spring Boot 4.2.1, managed by the root `pom.xml`
 - PostgreSQL 17 or newer (local integration tests use the installed PostgreSQL 18)
 - PGMQ with `send` headers, `read_ct`, `archive`, and `set_vt` (including Supabase PGMQ 1.5.1)
 - Node.js only for the Polkadot runtime bridge and selected test infrastructure
