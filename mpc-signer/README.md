@@ -1,5 +1,7 @@
 # MPC Signer (`mpc-signer`)
 
+**English** | [简体中文](README_CN.md)
+
 Independent native 2-of-3 threshold signing service for `surprising-wallet`.
 
 Each of the three signing holders runs as an isolated C++ daemon (`wallet-mpc-signer`) with its own encrypted share directory, GCP KMS-wrapped storage key, and mTLS certificate identity. `wallet-api` and `wallet-approval` never hold private keys or key shares.
