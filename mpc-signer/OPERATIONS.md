@@ -28,7 +28,7 @@ Java 的 mTLS 文件使用 `SW_MPC_CA_FILE`、`SW_MPC_CLIENT_CERTIFICATE_FILE`�
 
 AAD 为 UTF-8 `SW-MPC-STORAGE-KEY-V1\n` 加证书公钥 SPKI 的小写 SHA256。KEK 留在 KMS；本节点 DEK 只在内存解包，交给不可复制的 `StorageKey`。其独立内存页必须成功 mlock，Linux 排除该页转储，释放前清零；进程关闭核心转储。HTTPS/JSON 处理仍会短暂产生内存副本，宿主机须禁用交换空间和休眠，不应将“锁页”当作抵御已控制主机的攻击者的保证。启动成功后不为每次签名调用 KMS，撤销 KMS 权限不会清除已运行进程缓存的 DEK。
 
-三台持有者 VM 分别附加专属服务账号，启用 cloud-platform OAuth scope，仅在自己的 CryptoKey 上赋予 `roles/cloudkms.cryptoKeyDecrypter`；不要赋予项目级解密权限。配置与密文持久备份，但无明文 storage.key。身份与权限、原密文、可解密的原 KMS 版本和原加密记录必须一起可恢复。首次创建空节点及已有数据的一次性包裹流程见 [GCP 部署说明](../gcp/README.md)。
+三台持有者 VM 分别附加专属服务账号，启用 cloud-platform OAuth scope，仅在自己的 CryptoKey 上赋予 `roles/cloudkms.cryptoKeyDecrypter`；不要赋予项目级解密权限。配置与密文持久备份，但无明文 storage.key。身份与权限、原密文、可解密的原 KMS 版本和原加密记录必须一起可恢复。首次创建空节点及已有数据的一次性包裹流程见 [GCP 部署说明](../resources/infra/gcp/README.md)。
 
 KMS 轮换 KEK 时可用新版本重新包裹原 DEK，不可直接更换 DEK 去读取旧 store。不能销毁仍用于原密文恢复的 KMS 版本。已有节点转换后须先验证原记录、重启、原会话恢复，再撤去旧明文文件；本次实现未操作既有份额或生产节点。
 
