@@ -5,60 +5,30 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import com.surprising.wallet.repository.ChainProfileRepository;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Optional;
 
 /**
- * XRP Ledger JSON-RPC 客户端，通过 HTTP POST 与 XRPL 节点交互。
- *
- * <p>封装了 XRPL 的常用 API（server_info、account_info、account_tx、submit 等），
- * 支持节点故障转移（{@link ChainRpcNodeService#withFailover}）。
- * 通过 {@link ChainProfileRepository} 获取网络，再由节点服务选择配置的 RPC。
- *
- * <p>关键数据类型：
- * <ul>
- *   <li>{@link AccountState} - 账户状态（余额、Sequence、OwnerCount）</li>
- *   <li>{@link ReserveInfo} - 准备金信息（基础准备金、每对象准备金）</li>
- * </ul>
+ * XRP Ledger JSON-RPC 客户端；底层 HTTP 与多平台故障转移由 {@link ChainRpcNodeService} 承担。
  */
 @Component
 public class XrpRpcClient {
-
-    /** XRP 链标识 */
     private static final String CHAIN = "XRP";
 
-    /** JSON 序列化/反序列化 */
     private final ObjectMapper objectMapper;
-
-    /** HTTP 客户端 */
-    private final HttpClient httpClient;
-
-    /** 链配置数据库访问 */
     private final ChainProfileRepository profiles;
-
-    /** RPC 节点故障转移服务 */
     private final ChainRpcNodeService rpcNodeService;
 
     public XrpRpcClient(ObjectMapper objectMapper, ChainProfileRepository profiles,
-                            ChainRpcNodeService rpcNodeService) {
+                        ChainRpcNodeService rpcNodeService) {
         this.objectMapper = objectMapper;
         this.profiles = profiles;
         this.rpcNodeService = rpcNodeService;
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .version(HttpClient.Version.HTTP_1_1)
-                .build();
     }
     /**
      * 获取最新已验证的账本索引。
@@ -251,38 +221,20 @@ public class XrpRpcClient {
             String network = profiles.findAccountByChain(CHAIN)
                     .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
                     .getNetwork();
-            return rpcNodeService.withFailover(CHAIN, network,
-                    node -> execute(method, requestBody, node.getRpcUrl(), node));
-        } catch (JacksonException e) {
-            throw new IllegalStateException("XRPL RPC serialization failed for " + method, e);
-        }
-    }
-    private JsonNode execute(String method, String requestBody, String rpcUrl, ChainRpcNode node) {
-        try {
-            HttpRequest.Builder builder = HttpRequest.newBuilder()
-                    .uri(URI.create(rpcUrl))
-                    .timeout(Duration.ofSeconds(30))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(requestBody));
-            rpcNodeService.applyAuthHeaders(builder, node);
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = rpcNodeService.restPost(CHAIN, network, "rpc", "", requestBody);
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IllegalStateException("XRPL RPC HTTP " + response.statusCode()
                         + " for " + method + ": " + response.body());
             }
-            JsonNode root = objectMapper.readTree(response.body());
-            JsonNode result = root.path("result");
+            JsonNode result = objectMapper.readTree(response.body()).path("result");
             String status = result.path("status").asText("");
             if ("error".equalsIgnoreCase(status) || result.hasNonNull("error")) {
                 throw new XrpRpcException(result.path("error").asText(),
                         result.path("error_message").asText(result.toString()));
             }
             return result;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("XRPL RPC interrupted for " + method, e);
-        } catch (IOException e) {
-            throw new IllegalStateException("XRPL RPC failed for " + method, e);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("XRPL RPC serialization failed for " + method, e);
         }
     }
     /**

@@ -6,18 +6,13 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import com.surprising.wallet.repository.ChainProfileRepository;
 import org.springframework.stereotype.Component;
 
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 
@@ -53,24 +48,15 @@ public class TonCenterClient {
     /** TON 链标识 */
     private static final String CHAIN = "TON";
 
-    /** JSON 序列化/反序列化 */
     private final ObjectMapper objectMapper;
-
-    /** HTTP 客户端 */
-    private final HttpClient httpClient;
-
-    /** 链配置数据库访问 */
     private final ChainProfileRepository profiles;
-
-    /** RPC 节点故障转移服务 */
     private final ChainRpcNodeService rpcNodeService;
 
     public TonCenterClient(ObjectMapper objectMapper, ChainProfileRepository profiles,
-                            ChainRpcNodeService rpcNodeService) {
+                           ChainRpcNodeService rpcNodeService) {
         this.objectMapper = objectMapper;
         this.profiles = profiles;
         this.rpcNodeService = rpcNodeService;
-        this.httpClient = buildHttpClient();
     }
     /**
      * 获取主链最新信息（含 seqno）。
@@ -200,77 +186,21 @@ public class TonCenterClient {
         String network = profiles.findAccountByChain(CHAIN)
                 .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
                 .getNetwork();
-        return rpcNodeService.withFailover(CHAIN, network,
-                node -> execute(method, URI.create(trim(node.getRpcUrl()) + path), body, node));
-    }
-    private synchronized JsonNode execute(String method, URI uri, String body, ChainRpcNode node) {
-        int attempts = 3;
-        IllegalStateException lastFailure = null;
-        for (int attempt = 1; attempt <= attempts; attempt++) {
-            try {
-                HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
-                        .timeout(Duration.ofSeconds(30))
-                        .method(method, body == null
-                                ? HttpRequest.BodyPublishers.noBody()
-                                : HttpRequest.BodyPublishers.ofString(body))
-                        .header("accept", "application/json")
-                        .header("user-agent", "surprising-wallet/1.0");
-                if (body != null) {
-                    builder.header("content-type", "application/json");
-                }
-                rpcNodeService.applyAuthHeaders(builder, node);
-                HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() / 100 != 2) {
-                    String message = "TON Center HTTP " + response.statusCode() + ": " + ChainRpcNodeService.abbreviate(response.body());
-                    if (isRetryable(response.statusCode()) && attempt < attempts) {
-                        lastFailure = new IllegalStateException(message);
-                        Thread.sleep(1_500L * attempt);
-                        continue;
-                    }
-                    throw new IllegalStateException(message);
-                }
-                JsonNode root = objectMapper.readTree(response.body());
-                if (!root.path("ok").asBoolean(false)) {
-                    String message = "TON Center error: " + ChainRpcNodeService.abbreviate(root.toString());
-                    if (attempt < attempts && root.path("error").asText("").toLowerCase().contains("rate")) {
-                        lastFailure = new IllegalStateException(message);
-                        Thread.sleep(1_500L * attempt);
-                        continue;
-                    }
-                    throw new IllegalStateException(message);
-                }
-                return root.path("result");
-            } catch (java.io.IOException e) {
-                lastFailure = new IllegalStateException("TON Center IO failed", e);
-                if (attempt < attempts) {
-                    sleepBeforeRetry(attempt);
-                    continue;
-                }
-                throw lastFailure;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("TON Center request interrupted", e);
+        return rpcNodeService.withFailover(CHAIN, network, node -> {
+            HttpResponse<String> response = rpcNodeService.transport().sendRest(node, method, path, body);
+            if (response.statusCode() / 100 != 2) {
+                throw new IllegalStateException("TON Center HTTP " + response.statusCode()
+                        + ": " + ChainRpcNodeService.abbreviate(response.body()));
             }
-        }
-        throw lastFailure == null ? new IllegalStateException("TON Center request failed") : lastFailure;
-    }
-    private static boolean isRetryable(int statusCode) {
-        return statusCode == 429 || statusCode == 500 || statusCode == 502
-                || statusCode == 503 || statusCode == 504;
-    }
-    private static void sleepBeforeRetry(int attempt) {
-        try {
-            Thread.sleep(1_500L * attempt);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("TON Center request interrupted", e);
-        }
+            JsonNode root = objectMapper.readTree(response.body());
+            if (!root.path("ok").asBoolean(false)) {
+                throw new IllegalStateException("TON Center error: " + ChainRpcNodeService.abbreviate(root.toString()));
+            }
+            return root.path("result");
+        });
     }
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-    private static String trim(String value) {
-        return value == null ? "" : value.replaceAll("/+$", "");
     }
     /**
      * 比较两个哈希是否相同（支持 Hex 和 Base64 编码的交叉比对）。
@@ -302,11 +232,5 @@ public class TonCenterClient {
         } catch (IllegalArgumentException ignored) {
             return null;
         }
-    }
-    private static HttpClient buildHttpClient() {
-        return HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
     }
 }

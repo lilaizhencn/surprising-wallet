@@ -22,7 +22,6 @@ import org.web3j.protocol.core.Response;
 import org.web3j.protocol.core.methods.request.Transaction;
 import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthCall;
-import org.web3j.protocol.http.HttpService;
 import org.web3j.utils.Numeric;
 
 import java.math.BigInteger;
@@ -38,11 +37,6 @@ import java.util.Optional;
 public class Evm7702RpcClient {
     private final ChainRpcNodeService nodes;
     private final EvmHttpServiceFactory httpServices;
-
-    public HttpService http(AccountChainProfile profile) {
-        ChainRpcNode node = primaryNode(profile);
-        return httpServices.create(node.getRpcUrl(), nodes.authHeaders(node));
-    }
 
     public Web3jService service(AccountChainProfile profile) {
         ChainRpcNode node = primaryNode(profile);

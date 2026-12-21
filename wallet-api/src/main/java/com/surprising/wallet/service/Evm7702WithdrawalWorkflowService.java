@@ -173,7 +173,7 @@ public class Evm7702WithdrawalWorkflowService {
             var original = coordinator.claimed(attempt.tenantId(), attempt.batchId()).orElseThrow();
             var operation = Evm7702WithdrawalCoordinator.operation(original);
             mpc.verifySelectedRaw(operation, rawTransaction, attempt.txHash());
-            requireChain(web3j, profile, BigInteger.valueOf(mpc.plan(operation).orElseThrow().chainId()));
+            Evm7702WorkflowSupport.requireChain(web3j, profile, BigInteger.valueOf(mpc.plan(operation).orElseThrow().chainId()));
             if (rpc.isTransactionKnown(web3j, attempt.txHash())) {
                 coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
                 return;
@@ -275,18 +275,8 @@ public class Evm7702WithdrawalWorkflowService {
                 if (canonical.getBlock() == null || !canonical.getBlock().getHash().equalsIgnoreCase(receipt.getBlockHash())) {
                     throw new IllegalStateException("payout receipt block is no longer canonical");
                 }
-                BigInteger effectiveGasPrice = receipt.getEffectiveGasPrice() == null ? BigInteger.ZERO : Numeric.decodeQuantity(receipt.getEffectiveGasPrice());
-                EvmFeeSupport.FeeComponents fee = EvmFeeSupport.actualFee(
-                        web3j,
-                        profile,
-                        receipt.getFrom(),
-                        receipt.getGasUsed(),
-                        effectiveGasPrice,
-                        receipt.getBlockNumber(),
-                        receipt.getL1Fee(),
-                        receipt.getGasUsedForL1(),
-                        receipt.getOperatorFeeScalar(),
-                        receipt.getOperatorFeeConstant());
+                BigInteger effectiveGasPrice = Evm7702WorkflowSupport.effectiveGasPrice(receipt);
+                EvmFeeSupport.FeeComponents fee = Evm7702WorkflowSupport.actualFee(web3j, profile, receipt, effectiveGasPrice);
                 if (!receipt.isStatusOK()) {
                     coordinator.completeReverted(
                             batch,
@@ -329,7 +319,7 @@ public class Evm7702WithdrawalWorkflowService {
     }
 
     private Evm7702PayoutPayload prepare(Web3j web3j,AccountChainProfile profile,Evm7702WithdrawalCoordinator.Batch batch) throws Exception {
-        var config=batch.config();requireChain(web3j,profile,config.chainId());
+        var config=batch.config();Evm7702WorkflowSupport.requireChain(web3j,profile,config.chainId());
         if(!batch.tenantId().equals(batch.hotChainAddress().getTenantId()) || !batch.hotChainAddress().getAddress().equalsIgnoreCase(batch.hotWallet()))
             throw new IllegalStateException("payout authority differs from original owned claim");
         var latest=web3j.ethGetBlockByNumber(DefaultBlockParameterName.LATEST,false).send().getBlock();
@@ -366,12 +356,10 @@ public class Evm7702WithdrawalWorkflowService {
                 mpc.input(payload.authority(),"operation-0",MpcSignCommand.Purpose.EIP7702_OPERATION,payload.request(),payoutSigner.digest(payload.chainId(),payload.request()))));
         String data=payoutCodec.encode(payload.request(),signature);
         BigInteger estimated=rpc.estimateGas(http,plan.relayer().getAddress(),batch.hotWallet(),data,payload.maxPriorityFeePerGas(),payload.maxFeePerGas(),authorizations);
-        BigInteger gasLimit=gasLimit(estimated,payload.blockGasLimit(),batch.config(),MIN_BATCH_GAS);
+        BigInteger gasLimit=Evm7702WorkflowSupport.gasLimit(estimated,payload.blockGasLimit(),batch.config(),MIN_BATCH_GAS);
         var raw=MpcEvm7702Codec.batch(plan.chainId(),plan.relayerNonce(),payload.maxPriorityFeePerGas(),payload.maxFeePerGas(),gasLimit,batch.hotWallet(),data,authorizations);
-        BigInteger fee=gasLimit.multiply(payload.maxFeePerGas()).add(EvmFeeSupport.estimateUnsignedSeparateL1Fee(web3j,profile,plan.relayer().getAddress(),MpcEvmTransactionCodec.unsignedPayload(raw,plan.chainId())))
-                .add(EvmFeeSupport.estimateOperatorFee(web3j,profile,plan.relayer().getAddress(),gasLimit));
-        EvmFeeSupport.requireBalance(web3j,plan.relayer().getAddress(),fee,"EIP-7702 relayer");
-        coordinator.reserveOuter(batch,raw,estimated.longValueExact(),EvmFeeSupport.atomicToNative(fee,nativeDecimals(profile),RoundingMode.UP));
+        BigInteger fee=Evm7702WorkflowSupport.computeOuterFeeAndRequireBalance(web3j,profile,plan.relayer().getAddress(),gasLimit,payload.maxFeePerGas(),raw,plan.chainId());
+        coordinator.reserveOuter(batch,raw,estimated.longValueExact(),EvmFeeSupport.atomicToNative(fee,Evm7702WorkflowSupport.nativeDecimals(chainAssetRepository,profile),RoundingMode.UP));
     }
 
     private static boolean isDeterministicPreparationFailure(Throwable error) {
@@ -380,22 +368,6 @@ public class Evm7702WithdrawalWorkflowService {
             if(message.contains("eth_estimategas failed") && (message.contains("revert") || message.contains("custom error")))return true;
         }
         return false;
-    }
-
-    private int nativeDecimals(AccountChainProfile profile) {
-        return chainAssetRepository.findDefinition(profile.getChain(),profile.getNativeSymbol()).orElseThrow().getDecimals();
-    }
-
-    private static void requireChain(Web3j web3j,AccountChainProfile profile,BigInteger chainId) throws Exception {
-        if(!chainId.equals(BigInteger.valueOf(profile.getChainId())) || !chainId.equals(web3j.ethChainId().send().getChainId()))
-            throw new IllegalStateException("RPC/config/profile chain identity mismatch");
-    }
-
-    private static BigInteger gasLimit(BigInteger estimated,BigInteger blockGasLimit,Evm7702ConfigRepository.Configuration config,BigInteger minimum) {
-        BigInteger limit=new BigDecimal(estimated).multiply(config.gasLimitMultiplier()).setScale(0,RoundingMode.UP).toBigIntegerExact();
-        BigInteger cap=BigInteger.valueOf(config.maxBatchGas()).min(new BigDecimal(blockGasLimit).multiply(config.blockGasRatio()).toBigInteger());
-        if(limit.compareTo(cap)>0 || limit.compareTo(minimum)<0)throw new IllegalStateException("estimated batch gas exceeds safety bounds");
-        return limit;
     }
 
     enum PayoutAuthorizationMode {
@@ -426,24 +398,10 @@ public class Evm7702WithdrawalWorkflowService {
     private final Evm7702ConfigRepository configurations;
 
     public List<RuntimeTarget> listRuntimeTargets() {
-        List<RuntimeTarget> result = new ArrayList<>();
-        var definitions = configurations.listAll();
-        for (var profile : chainProfileRepository.listProfiles(false)) {
-            if (!"evm".equalsIgnoreCase(profile.getFamily())) {
-                continue;
-            }
-            String chain = profile.getChain();
-            String network = profile.getNetwork();
-            var matching = definitions.stream().filter(row -> chain.equals(row.chain()) &&
-                    network.equals(row.network()) &&
-                    row.batchWithdrawalEnabled()).toList();
-            boolean active = Boolean.TRUE.equals(profile.getEnabled()) && matching.stream().anyMatch(row -> "ACTIVE".equals(row.status()));
-            boolean managed = matching.stream().anyMatch(row -> java.util.Set.of("ACTIVE", "PAUSED").contains(row.status()));
-            if (managed || batches.existsPending(chain,network)) {
-                result.add(new RuntimeTarget(profile, active));
-            }
-        }
-        return result.stream().sorted(java.util.Comparator.comparing((RuntimeTarget target) -> target.profile().getChain()).thenComparing(target -> target.profile().getNetwork())).toList();
+        return Evm7702WorkflowSupport.listRuntimeTargets(
+                chainProfileRepository, configurations,
+                Evm7702ConfigRepository.Configuration::batchWithdrawalEnabled,
+                batches::existsPending, RuntimeTarget::new);
     }
 
     public List<EvmBroadcastAttempt> listUnknownAttempts(String chain, String network, int limit) {

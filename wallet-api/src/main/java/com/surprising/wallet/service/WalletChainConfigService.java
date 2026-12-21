@@ -304,8 +304,7 @@ public class WalletChainConfigService {
 
     private void audit(CustodyPrincipal actor, String action, String resourceType,
                        String resourceId, String sourceIp, Map<String, ?> details) {
-        audits.insert(UUID.randomUUID(), null, "PLATFORM_USER", actor.actorId().toString(), action,
-                resourceType, resourceId, sourceIp, mapper.writeValueAsString(details));
+        audits.recordPlatform(actor.actorId(), action, resourceType, resourceId, sourceIp, details);
     }
 
     public record ChainCommand(String chain, String network, String family, Integer runtimeCurrencyId,

@@ -37,7 +37,7 @@ class Evm7702RpcClientTest {
     private HttpServer server;
     private EvmHttpServiceFactory httpServices;
     private Evm7702RpcClient rpc;
-    private HttpService http;
+    private org.web3j.protocol.Web3jService http;
     private Web3j web3j;
 
     @BeforeEach void setup() throws Exception {
@@ -60,7 +60,7 @@ class Evm7702RpcClientTest {
         when(nodes.authHeaders(node)).thenReturn(Map.of("X-Test", "fixture-token"));
         httpServices = new EvmHttpServiceFactory();
         rpc = new Evm7702RpcClient(nodes, httpServices);
-        http = rpc.http(AccountChainProfile.builder().chain("BASE").network("sepolia").build());
+        http = rpc.service(AccountChainProfile.builder().chain("BASE").network("sepolia").build());
         web3j = Web3j.build(http);
     }
 
@@ -161,7 +161,7 @@ class Evm7702RpcClientTest {
 
     @Test void aDifferentNetworkCannotBorrowTheConfiguredRpcNode() {
         assertThrows(IllegalStateException.class,
-                () -> rpc.http(AccountChainProfile.builder().chain("BASE").network("mainnet").build()));
+                () -> rpc.service(AccountChainProfile.builder().chain("BASE").network("mainnet").build()));
         assertTrue(requests.isEmpty());
     }
 

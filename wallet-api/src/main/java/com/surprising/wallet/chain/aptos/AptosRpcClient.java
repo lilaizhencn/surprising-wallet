@@ -5,19 +5,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import com.surprising.wallet.repository.ChainProfileRepository;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -42,27 +36,15 @@ public class AptosRpcClient {
     /** Aptos 地址格式正则：0x 前缀 + 最多 64 位十六进制字符 */
     private static final Pattern ADDRESS_PATTERN = Pattern.compile("(?i)^0x[0-9a-f]{1,64}$");
 
-    /** JSON 序列化/反序列化工具 */
     private final ObjectMapper objectMapper;
-
-    /** HTTP 客户端 */
-    private final HttpClient httpClient;
-
-    /** 数据库仓库 */
     private final ChainProfileRepository profiles;
-
-    /** RPC 节点故障转移服务 */
     private final ChainRpcNodeService rpcNodeService;
 
     public AptosRpcClient(ObjectMapper objectMapper, ChainProfileRepository profiles,
-                            ChainRpcNodeService rpcNodeService) {
+                          ChainRpcNodeService rpcNodeService) {
         this.objectMapper = objectMapper;
         this.profiles = profiles;
         this.rpcNodeService = rpcNodeService;
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .version(HttpClient.Version.HTTP_1_1)
-                .build();
     }
 
     /**
@@ -262,9 +244,7 @@ public class AptosRpcClient {
      */
     public JsonNode fundDevnetAccount(String address, long amountOctas) {
         String path = "/mint?amount=" + amountOctas + "&address=" + AptosHex.normalizeAddress(address);
-        String network = network();
-        return rpcNodeService.withFailover(CHAIN, network, "faucet",
-                node -> request("POST", trim(node.getRpcUrl()) + path, null, false, node));
+        return executeRest("faucet", "POST", path, null, false);
     }
 
     /**
@@ -311,76 +291,31 @@ public class AptosRpcClient {
      * @return 响应 JSON
      */
     private JsonNode rpcRequest(String method, String path, JsonNode body, boolean nullOnNotFound) {
-        String network = network();
-        return rpcNodeService.withFailover(CHAIN, network,
-                node -> request(method, trim(node.getRpcUrl()) + path, body, nullOnNotFound, node));
+        return executeRest("rpc", method, path, body, nullOnNotFound);
     }
 
-    /**
-     * 获取当前链配置的网络名称。
-     */
+    private JsonNode executeRest(String purpose, String method, String path, JsonNode body, boolean nullOnNotFound) {
+        String requestBody = body == null ? null : objectMapper.writeValueAsString(body);
+        return rpcNodeService.withFailover(CHAIN, network(), purpose, node -> {
+            HttpResponse<String> response = rpcNodeService.transport().sendRest(node, method, path, requestBody);
+            if (response.statusCode() == 404 && nullOnNotFound) {
+                return null;
+            }
+            if (response.statusCode() / 100 != 2) {
+                throw new IllegalStateException("Aptos HTTP " + response.statusCode()
+                        + ": " + ChainRpcNodeService.abbreviate(response.body()));
+            }
+            if (response.body() == null || response.body().isBlank()) {
+                return objectMapper.createObjectNode();
+            }
+            return objectMapper.readTree(response.body());
+        });
+    }
+
     private String network() {
         return profiles.findAccountByChain(CHAIN)
                 .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
                 .getNetwork();
-    }
-
-    /**
-     * 执行单次 HTTP 请求，带指数退避重试（最多 4 次）。
-     *
-     * <p>对 429（限流）和 5xx（服务端错误）自动重试；404 在 nullOnNotFound 为 true 时返回 null。</p>
-     *
-     * @param method         HTTP 方法
-     * @param url            完整 URL
-     * @param body           请求体（可为 null）
-     * @param nullOnNotFound 404 时返回 null
-     * @param node           RPC 节点（用于认证头注入，可为 null）
-     * @return 响应 JSON
-     * @throws IllegalStateException 重试耗尽或 IO 异常时抛出
-     */
-    private JsonNode request(String method, String url, JsonNode body, boolean nullOnNotFound,
-                             ChainRpcNode node) {
-        String requestBody = null;
-        try {
-            if (body != null) {
-                requestBody = objectMapper.writeValueAsString(body);
-            }
-            for (int attempt = 1; attempt <= 4; attempt++) {
-                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                        .timeout(Duration.ofSeconds(30))
-                        .header("accept", "application/json")
-                        .header("user-agent", "surprising-wallet/1.0");
-                rpcNodeService.applyAuthHeaders(builder, node);
-                if (requestBody == null) {
-                    builder.method(method, HttpRequest.BodyPublishers.noBody());
-                } else {
-                    builder.header("content-type", "application/json")
-                            .method(method, HttpRequest.BodyPublishers.ofString(requestBody));
-                }
-                HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() == 404 && nullOnNotFound) {
-                    return null;
-                }
-                if ((response.statusCode() == 429 || response.statusCode() / 100 == 5) && attempt < 4) {
-                    Thread.sleep(attempt * 1_000L);
-                    continue;
-                }
-                if (response.statusCode() / 100 != 2) {
-                    throw new IllegalStateException("Aptos HTTP " + response.statusCode()
-                            + ": " + ChainRpcNodeService.abbreviate(response.body()));
-                }
-                if (response.body() == null || response.body().isBlank()) {
-                    return objectMapper.createObjectNode();
-                }
-                return objectMapper.readTree(response.body());
-            }
-            throw new IllegalStateException("Aptos retry loop exhausted for " + method + " " + url);
-        } catch (IOException e) {
-            throw new IllegalStateException("Aptos REST IO failed for " + method + " " + url, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Aptos REST interrupted for " + method + " " + url, e);
-        }
     }
     /**
      * 获取 APT Coin 的完整 Move 类型标识。

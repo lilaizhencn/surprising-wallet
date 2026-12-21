@@ -146,7 +146,7 @@ public class ChainRpcTransport {
         return execute(chain, network, purpose, node -> sendRest(node, "POST", path, jsonBody));
     }
 
-    private HttpResponse<String> sendRest(ChainRpcNode node, String method, String path, String jsonBody) {
+    public HttpResponse<String> sendRest(ChainRpcNode node, String method, String path, String jsonBody) {
         try {
             String base = node.getRpcUrl().replaceAll("/+$", "");
             String suffix = path == null ? "" : (path.startsWith("/") || path.isEmpty() ? path : "/" + path);
@@ -155,8 +155,12 @@ public class ChainRpcTransport {
                     .header("Accept", "application/json");
             authHeaders(node).forEach(builder::header);
             if ("POST".equals(method)) {
-                builder.header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(jsonBody == null ? "{}" : jsonBody));
+                if (jsonBody != null) {
+                    builder.header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(jsonBody));
+                } else {
+                    builder.POST(HttpRequest.BodyPublishers.noBody());
+                }
             } else {
                 builder.GET();
             }

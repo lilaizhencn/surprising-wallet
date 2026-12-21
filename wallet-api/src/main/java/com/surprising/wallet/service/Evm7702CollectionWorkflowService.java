@@ -150,7 +150,7 @@ public class Evm7702CollectionWorkflowService {
             var original = coordinator.claimed(attempt.tenantId(), attempt.batchId()).orElseThrow();
             var operation = Evm7702CollectionCoordinator.operation(original);
             mpc.verifySelectedRaw(operation, rawTransaction, attempt.txHash());
-            requireChain(web3j, profile, BigInteger.valueOf(mpc.plan(operation).orElseThrow().chainId()));
+            Evm7702WorkflowSupport.requireChain(web3j, profile, BigInteger.valueOf(mpc.plan(operation).orElseThrow().chainId()));
             if (rpc.isTransactionKnown(web3j, attempt.txHash())) {
                 coordinator.markSubmitted(attempt.tenantId(), attempt.batchId(), attempt.txHash());
                 return;
@@ -265,18 +265,8 @@ public class Evm7702CollectionWorkflowService {
                                 identity.token(),
                                 identity.recipient(),
                                 identity.amount())).toList());
-                BigInteger effectiveGasPrice = value.getEffectiveGasPrice() == null ? BigInteger.ZERO : Numeric.decodeQuantity(value.getEffectiveGasPrice());
-                EvmFeeSupport.FeeComponents fee = EvmFeeSupport.actualFee(
-                        web3j,
-                        profile,
-                        value.getFrom(),
-                        value.getGasUsed(),
-                        effectiveGasPrice,
-                        value.getBlockNumber(),
-                        value.getL1Fee(),
-                        value.getGasUsedForL1(),
-                        value.getOperatorFeeScalar(),
-                        value.getOperatorFeeConstant());
+                BigInteger effectiveGasPrice = Evm7702WorkflowSupport.effectiveGasPrice(value);
+                EvmFeeSupport.FeeComponents fee = Evm7702WorkflowSupport.actualFee(web3j, profile, value, effectiveGasPrice);
                 coordinator.complete(
                         profile.getChain(),
                         batch,
@@ -297,7 +287,7 @@ public class Evm7702CollectionWorkflowService {
 
     private Evm7702CollectionPayload prepare(Web3j web3j,AccountChainProfile profile,Evm7702CollectionCoordinator.Batch batch) throws Exception {
         var config=batch.config();
-        requireChain(web3j,profile,config.chainId());
+        Evm7702WorkflowSupport.requireChain(web3j,profile,config.chainId());
         var latest=web3j.ethGetBlockByNumber(DefaultBlockParameterName.LATEST,false).send().getBlock();
         Instant timestamp=chainBlockTimestamp(latest);
         rpc.requireCodeHash(web3j,config.delegateAddress(),config.delegateCodeHash(),"delegate");
@@ -340,34 +330,10 @@ public class Evm7702CollectionWorkflowService {
         }
         String data=contractCodec.encodeCollectBatch(requests,signatures);
         BigInteger estimated=rpc.estimateGas(http,plan.relayer().getAddress(),batch.config().collectorAddress(),data,payload.maxPriorityFeePerGas(),payload.maxFeePerGas(),authorizations);
-        BigInteger gasLimit=gasLimit(estimated,payload.blockGasLimit(),batch.config(),MIN_ITEM_GAS);
+        BigInteger gasLimit=Evm7702WorkflowSupport.gasLimit(estimated,payload.blockGasLimit(),batch.config(),MIN_ITEM_GAS);
         var raw=MpcEvm7702Codec.batch(plan.chainId(),plan.relayerNonce(),payload.maxPriorityFeePerGas(),payload.maxFeePerGas(),gasLimit,batch.config().collectorAddress(),data,authorizations);
-        BigInteger fee=gasLimit.multiply(payload.maxFeePerGas()).add(EvmFeeSupport.estimateUnsignedSeparateL1Fee(web3j,profile,plan.relayer().getAddress(),MpcEvmTransactionCodec.unsignedPayload(raw,plan.chainId())))
-                .add(EvmFeeSupport.estimateOperatorFee(web3j,profile,plan.relayer().getAddress(),gasLimit));
-        EvmFeeSupport.requireBalance(web3j,plan.relayer().getAddress(),fee,"EIP-7702 relayer");
-        coordinator.reserveOuter(batch,raw,estimated.longValueExact(),EvmFeeSupport.atomicToNative(fee,nativeDecimals(profile),RoundingMode.UP));
-    }
-
-    private static void requireChain(Web3j web3j,AccountChainProfile profile,BigInteger chainId) throws Exception {
-        if(!chainId.equals(BigInteger.valueOf(profile.getChainId())) || !chainId.equals(web3j.ethChainId().send().getChainId()))
-            throw new IllegalStateException("RPC/config/profile chain identity mismatch");
-    }
-
-    private static BigInteger gasLimit(BigInteger estimated,BigInteger blockGasLimit,Evm7702ConfigRepository.Configuration config,BigInteger minimum) {
-        BigInteger limit=new BigDecimal(estimated).multiply(config.gasLimitMultiplier()).setScale(0,RoundingMode.UP).toBigIntegerExact();
-        BigInteger cap=BigInteger.valueOf(config.maxBatchGas()).min(new BigDecimal(blockGasLimit).multiply(config.blockGasRatio()).toBigInteger());
-        if(limit.compareTo(cap)>0 || limit.compareTo(minimum)<0)throw new IllegalStateException("estimated batch gas exceeds safety bounds");
-        return limit;
-    }
-
-    private int nativeDecimals(AccountChainProfile profile) {
-        var asset = chainAssetRepository.findDefinition(
-                profile.getChain(),
-                profile.getNativeSymbol()).orElseThrow(() -> new IllegalStateException("missing active native chain_asset for " + profile.getChain()));
-        if (!Boolean.TRUE.equals(asset.getNativeAsset()) || asset.getDecimals() == null) {
-            throw new IllegalStateException("invalid native chain_asset for " + profile.getChain());
-        }
-        return asset.getDecimals();
+        BigInteger fee=Evm7702WorkflowSupport.computeOuterFeeAndRequireBalance(web3j,profile,plan.relayer().getAddress(),gasLimit,payload.maxFeePerGas(),raw,plan.chainId());
+        coordinator.reserveOuter(batch,raw,estimated.longValueExact(),EvmFeeSupport.atomicToNative(fee,Evm7702WorkflowSupport.nativeDecimals(chainAssetRepository,profile),RoundingMode.UP));
     }
 
     private static String batchHash(java.util.UUID tenantId, java.util.UUID batchId) {
@@ -380,22 +346,9 @@ public class Evm7702CollectionWorkflowService {
     private final Evm7702ConfigRepository configurations;
 
     public List<RuntimeTarget> listRuntimeTargets() {
-        List<RuntimeTarget> result = new ArrayList<>();
-        var definitions = configurations.listAll();
-        for (var profile : chainProfileRepository.listProfiles(false)) {
-            if (!"evm".equalsIgnoreCase(profile.getFamily())) {
-                continue;
-            }
-            String chain = profile.getChain();
-            String network = profile.getNetwork();
-            var matching = definitions.stream().filter(row -> chain.equals(row.chain()) && network.equals(row.network())).toList();
-            boolean active = Boolean.TRUE.equals(profile.getEnabled()) && matching.stream().anyMatch(row -> "ACTIVE".equals(row.status()));
-            boolean managed = matching.stream().anyMatch(row -> java.util.Set.of("ACTIVE", "PAUSED").contains(row.status()));
-            if (managed || batches.existsPending(chain, network)) {
-                result.add(new RuntimeTarget(profile, active));
-            }
-        }
-        return result.stream().sorted(java.util.Comparator.comparing((RuntimeTarget target) -> target.profile().getChain()).thenComparing(target -> target.profile().getNetwork())).toList();
+        return Evm7702WorkflowSupport.listRuntimeTargets(
+                chainProfileRepository, configurations,
+                row -> true, batches::existsPending, RuntimeTarget::new);
     }
 
     public List<EvmBroadcastAttempt> listUnknownAttempts(String chain, String network, int limit) {

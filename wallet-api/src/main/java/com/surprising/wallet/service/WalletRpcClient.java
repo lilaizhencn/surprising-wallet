@@ -1,10 +1,8 @@
 package com.surprising.wallet.service;
 
-import com.surprising.wallet.common.rpc.JsonRpcWebSocketPool;
 import com.surprising.wallet.common.chain.ChainRpcNode;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -15,9 +13,7 @@ import java.net.http.WebSocket;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -26,20 +22,11 @@ import java.util.concurrent.TimeUnit;
 @Service
 class WalletRpcClient {
     private final HttpClient httpClient;
-    private final ObjectMapper objectMapper;
     private final ChainRpcNodeService rpcNodes;
-    private final Optional<JsonRpcWebSocketPool> wsPool;
 
     WalletRpcClient(ObjectMapper objectMapper, ChainRpcNodeService rpcNodes) {
-        this(objectMapper, rpcNodes, Optional.empty());
-    }
-
-    @Autowired
-    WalletRpcClient(ObjectMapper objectMapper, ChainRpcNodeService rpcNodes, Optional<JsonRpcWebSocketPool> wsPool) {
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        this.objectMapper = objectMapper;
         this.rpcNodes = rpcNodes;
-        this.wsPool = wsPool == null ? Optional.empty() : wsPool;
     }
 
     ProbeResult probe(ChainRpcNode node) {
@@ -83,34 +70,8 @@ class WalletRpcClient {
 
     JsonNode jsonRpc(ChainRpcNode node, String method, List<?> params) {
         try {
-            JsonNode payload;
-            if (ChainRpcNodeService.isWebSocketUrl(node.getRpcUrl())) {
-                JsonRpcWebSocketPool pool = wsPool.orElseGet(() -> new JsonRpcWebSocketPool(objectMapper));
-                boolean ownedPool = wsPool.isEmpty();
-                try {
-                    payload = rpcNodes.withProviderLimit(node, () ->
-                            pool.call(node.getRpcUrl(), rpcNodes.authHeaders(node), method, params));
-                } finally {
-                    if (ownedPool) {
-                        pool.close();
-                    }
-                }
-            } else {
-                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(node.getRpcUrl()))
-                        .timeout(Duration.ofSeconds(8))
-                        .header("Content-Type", "application/json");
-                rpcNodes.authHeaders(node).forEach(builder::header);
-                String requestBody = objectMapper.writeValueAsString(Map.of(
-                        "jsonrpc", "2.0", "id", 1, "method", method, "params", params));
-                HttpResponse<String> response = rpcNodes.withProviderLimit(node, () -> httpClient.send(
-                        builder.POST(HttpRequest.BodyPublishers.ofString(requestBody)).build(),
-                        HttpResponse.BodyHandlers.ofString()));
-                if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                    throw new IllegalStateException(
-                            "token contract validation RPC returned HTTP " + response.statusCode());
-                }
-                payload = objectMapper.readTree(response.body());
-            }
+            JsonNode payload = rpcNodes.withProviderLimit(node,
+                    () -> rpcNodes.transport().callJsonRpcOnNode(node, method, params));
             if (payload.hasNonNull("error")) {
                 String message = payload.path("error").path("message").asText("RPC error");
                 throw new IllegalStateException("token contract validation failed: "
@@ -121,9 +82,6 @@ class WalletRpcClient {
                 throw new IllegalStateException("token contract validation RPC returned no result");
             }
             return result;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("token contract validation was interrupted", e);
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {

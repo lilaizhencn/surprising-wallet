@@ -35,6 +35,13 @@ public class CustodyAuditRepository {
                 """, id, tenantId, actorType, actorId, action, resourceType, resourceId, sourceIp, details);
     }
 
+    /** 便捷写入平台级审计日志。 */
+    public int recordPlatform(UUID actorId, String action, String resourceType,
+                              String resourceId, String sourceIp, Map<String, ?> details) {
+        return insert(UUID.randomUUID(), null, "PLATFORM_USER", actorId.toString(),
+                action, resourceType, resourceId, sourceIp, json(details));
+    }
+
     /** 查询租户审计日志。 */
     public List<Map<String, Object>> list(UUID tenantId, int limit, int offset) {
         return jdbc.queryForList("""

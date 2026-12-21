@@ -47,9 +47,10 @@ class WalletConfigOverviewServiceTest {
         assertFalse(summary.globalSwitches().scanEnabled());
         assertFalse(summary.globalSwitches().collectionEnabled());
         assertEquals(5, data.switchUpdates);
-        verify(data.audits).insert(any(UUID.class), isNull(), eq("PLATFORM_USER"), eq(actor.actorId().toString()),
+        verify(data.audits).recordPlatform(eq(actor.actorId()),
                 eq("WALLET_GLOBAL_SWITCHES.UPDATE"), eq("WALLET_GLOBAL_SWITCHES"), eq("global"), eq("127.0.0.1"),
-                eq("{\"walletEnabled\":true,\"scanEnabled\":false,\"withdrawEnabled\":true,\"collectionEnabled\":false,\"transferEnabled\":true}"));
+                eq(Map.of("walletEnabled", true, "scanEnabled", false, "withdrawEnabled", true,
+                        "collectionEnabled", false, "transferEnabled", true)));
     }
 
     @Test

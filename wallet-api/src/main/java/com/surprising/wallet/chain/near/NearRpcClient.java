@@ -5,64 +5,40 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import com.surprising.wallet.repository.ChainProfileRepository;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.math.BigInteger;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Base64;
+import java.util.Optional;
 
 /**
- * NEAR 链 JSON-RPC 客户端，封装对 NEAR RPC 节点的 HTTP 调用。
- *
- * <p>基于 NEAR JSON-RPC 2.0 协议，支持查询（query）、区块（block）、chunk、
- * 交易广播（broadcast_tx_commit）等标准方法。所有请求使用 POST 方式。</p>
- *
- * <p>还提供 {@link #isMissingAccountError} 和 {@link #isUnknownBlockError}
- * 两个静态方法用于判断特定错误类型。</p>
+ * NEAR 链 JSON-RPC 客户端；底层 HTTP/WS 协议与多平台切换由 {@link ChainRpcNodeService} 承担。
  */
 @Component
 public class NearRpcClient {
-
-    /** 链标识常量 */
     private static final String CHAIN = "NEAR";
 
-    /** JSON 工具 */
     private final ObjectMapper objectMapper;
-
-    /** HTTP 客户端 */
-    private final HttpClient httpClient;
-
-    /** 数据库仓库 */
     private final ChainProfileRepository profiles;
-
-    /** RPC 节点故障转移服务 */
     private final ChainRpcNodeService rpcNodeService;
-    private final java.util.Optional<String> boundNetwork;
+    private final Optional<String> boundNetwork;
 
     @org.springframework.beans.factory.annotation.Autowired
     public NearRpcClient(ObjectMapper objectMapper, ChainProfileRepository profiles,
-                            ChainRpcNodeService rpcNodeService) {
+                         ChainRpcNodeService rpcNodeService) {
         this.objectMapper = objectMapper;
         this.profiles = profiles;
         this.rpcNodeService = rpcNodeService;
-        this.boundNetwork = java.util.Optional.empty();
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .version(HttpClient.Version.HTTP_1_1)
-                .build();
+        this.boundNetwork = Optional.empty();
     }
-    private NearRpcClient(NearRpcClient client,String network) {
-        this.objectMapper=client.objectMapper;this.profiles=client.profiles;
-        this.rpcNodeService=client.rpcNodeService;this.httpClient=client.httpClient;
-        this.boundNetwork=java.util.Optional.of(network);
+
+    private NearRpcClient(NearRpcClient client, String network) {
+        this.objectMapper = client.objectMapper;
+        this.profiles = client.profiles;
+        this.rpcNodeService = client.rpcNodeService;
+        this.boundNetwork = Optional.of(network);
     }
     /** An admitted transaction uses its exact original network even when new work is disabled. */
     public NearRpcClient forNetwork(String network) {
@@ -180,55 +156,11 @@ public class NearRpcClient {
         return call("tx", params);
     }
     private JsonNode call(String method, JsonNode params) {
-        ObjectNode body = objectMapper.createObjectNode();
-        body.put("jsonrpc", "2.0");
-        body.put("id", "0");
-        body.put("method", method);
-        body.set("params", params);
-        try {
-            String requestBody = objectMapper.writeValueAsString(body);
-            String network = boundNetwork.orElseGet(()->profiles.findAccountByChain(CHAIN)
-                    .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
-                    .getNetwork());
-            return rpcNodeService.withFailover(CHAIN, network, node -> execute(method, requestBody,
-                    node.getRpcUrl(), node));
-        } catch (JacksonException e) {
-            throw new IllegalStateException("NEAR RPC serialization failed for " + method, e);
-        }
-    }
-    private JsonNode execute(String method, String requestBody, String rpcUrl, ChainRpcNode node) {
-        try {
-            for (int attempt = 1; attempt <= 4; attempt++) {
-                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(rpcUrl))
-                        .timeout(Duration.ofSeconds(30))
-                        .header("content-type", "application/json")
-                        .header("accept", "application/json")
-                        .header("user-agent", "surprising-wallet/1.0")
-                        .POST(HttpRequest.BodyPublishers.ofString(requestBody));
-                rpcNodeService.applyAuthHeaders(builder, node);
-                HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-                if ((response.statusCode() == 429 || response.statusCode() / 100 == 5) && attempt < 4) {
-                    Thread.sleep(attempt * 1_000L);
-                    continue;
-                }
-                if (response.statusCode() / 100 != 2) {
-                    throw new IllegalStateException("NEAR HTTP " + response.statusCode()
-                            + ": " + ChainRpcNodeService.abbreviate(response.body()));
-                }
-                JsonNode json = objectMapper.readTree(response.body());
-                if (json.hasNonNull("error")) {
-                    throw new IllegalStateException("NEAR RPC " + method + " failed: "
-                            + ChainRpcNodeService.abbreviate(json.path("error").toString()));
-                }
-                return json.path("result");
-            }
-            throw new IllegalStateException("NEAR retry loop exhausted for " + method);
-        } catch (IOException e) {
-            throw new IllegalStateException("NEAR RPC IO failed for " + method, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("NEAR RPC interrupted for " + method, e);
-        }
+        String network = boundNetwork.orElseGet(() -> profiles.findAccountByChain(CHAIN)
+                .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
+                .getNetwork());
+        JsonNode result = rpcNodeService.jsonRpcResult(CHAIN, network, method, params);
+        return result == null ? objectMapper.createObjectNode() : result;
     }
     static boolean isMissingAccountError(String message) {
         if (message == null || message.isBlank()) {

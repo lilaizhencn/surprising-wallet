@@ -144,7 +144,7 @@ class EvmUnknownAttemptRecoveryIntegrationTest {
                 collection ? com.surprising.wallet.common.signing.MpcSignCommand.BusinessType.COLLECTION
                         : com.surprising.wallet.common.signing.MpcSignCommand.BusinessType.WITHDRAWAL);
         String copiedRaw = "0x0102";
-        org.mockito.Mockito.when(rpc.http(profile)).thenReturn(http);
+        org.mockito.Mockito.when(rpc.service(profile)).thenReturn(http);
         org.mockito.Mockito.when(rpc.isTransactionKnown(org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.eq(attempt.txHash()))).thenReturn(true);
         org.mockito.Mockito.when(crypto.decrypt(attempt.signedTxCiphertext())).thenReturn(copiedRaw);

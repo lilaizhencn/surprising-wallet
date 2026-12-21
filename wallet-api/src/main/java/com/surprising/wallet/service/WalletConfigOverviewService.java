@@ -164,15 +164,13 @@ public class WalletConfigOverviewService {
         systemConfigRepository.upsertBoolean(globalTaskKey(TASK_COLLECTION), command.collectionEnabled());
         systemConfigRepository.upsertBoolean(globalTaskKey(TASK_TRANSFER), command.transferEnabled());
 
-        String details = String.format(Locale.ROOT,
-                "{\"walletEnabled\":%s,\"scanEnabled\":%s,"
-                        + "\"withdrawEnabled\":%s,\"collectionEnabled\":%s,"
-                        + "\"transferEnabled\":%s}",
-                command.walletEnabled(), command.scanEnabled(), command.withdrawEnabled(),
-                command.collectionEnabled(), command.transferEnabled());
-        audits.insert(UUID.randomUUID(), null, "PLATFORM_USER", actor.actorId().toString(),
-                "WALLET_GLOBAL_SWITCHES.UPDATE", "WALLET_GLOBAL_SWITCHES", "global",
-                sourceIp, details);
+        audits.recordPlatform(actor.actorId(), "WALLET_GLOBAL_SWITCHES.UPDATE",
+                "WALLET_GLOBAL_SWITCHES", "global", sourceIp, Map.of(
+                        "walletEnabled", command.walletEnabled(),
+                        "scanEnabled", command.scanEnabled(),
+                        "withdrawEnabled", command.withdrawEnabled(),
+                        "collectionEnabled", command.collectionEnabled(),
+                        "transferEnabled", command.transferEnabled()));
         return summary(actor);
     }
 

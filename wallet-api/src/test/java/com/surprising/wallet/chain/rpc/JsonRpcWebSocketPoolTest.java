@@ -149,18 +149,16 @@ class JsonRpcWebSocketPoolTest {
                 .connectionType("HTTP_JSON_RPC").rpcUrl(httpUrl).priority(20).enabled(true).build();
 
         ChainRpcNodeService nodeService = ChainRpcNodeService.forNodes("prod", List.of(wsNode, httpNode), mapper);
-        try (JsonRpcWebSocketPool pool = new JsonRpcWebSocketPool(mapper, Duration.ofSeconds(3), Duration.ofSeconds(3), 0)) {
-            SolanaRpcClient solana = new SolanaRpcClient(mapper, profiles, nodeService, Optional.of(pool));
+        SolanaRpcClient solana = new SolanaRpcClient(mapper, profiles, nodeService);
 
-            // 1) Primary WS succeeds
-            assertEquals(777L, solana.getSlot());
-            assertEquals(1, wsServer.handshakes.get());
+        // 1) Primary WS succeeds
+        assertEquals(777L, solana.getSlot());
+        assertEquals(1, wsServer.handshakes.get());
 
-            // 2) Stop WS server -> automatic failover to HTTP backup
-            wsServer.close();
-            wsServer = null;
-            assertEquals(999L, solana.getSlot());
-        }
+        // 2) Stop WS server -> automatic failover to HTTP backup
+        wsServer.close();
+        wsServer = null;
+        assertEquals(999L, solana.getSlot());
     }
 
     @Test
