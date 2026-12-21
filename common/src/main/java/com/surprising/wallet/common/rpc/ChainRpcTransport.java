@@ -417,9 +417,10 @@ public class ChainRpcTransport {
     private static String providerFromText(String value) {
         String text = trim(value).toLowerCase(Locale.ROOT);
         if (text.isBlank()) return "";
-        for (String p : List.of("publicnode", "alchemy", "infura", "nownodes", "getblock",
+        for (String p : List.of("publicnode", "alchemy", "infura", "helius", "nownodes", "getblock",
                 "blockpi", "drpc", "quicknode", "chainstack", "ankr", "blastapi",
-                "llamarpc", "cloudflare", "tatum", "monero", "toncenter", "aptoslabs", "trongrid")) {
+                "llamarpc", "1rpc", "meowrpc", "cloudflare", "tatum", "monero",
+                "toncenter", "aptoslabs", "trongrid")) {
             if (text.contains(p)) return p;
         }
         if (text.contains("xrpl") || text.contains("ripple")) return "xrpl";

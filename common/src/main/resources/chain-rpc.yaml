@@ -2,10 +2,16 @@
 # 统一链 RPC 节点配置文件（wallet-api 与 wallet-approval 共用）
 #
 # 说明：
-# - 修改本文件或通过外部挂载 file:./chain-rpc.yaml / SW_CHAIN_RPC_CONFIG 覆盖，重启生效。
-# - priority 越小越优先；公共传输层自动按优先级在 WS / HTTP / 多平台之间切换与失败冷却。
-# - environment 支持 prod / dev / test2，或 "*" 匹配所有环境。
-# - 敏感 Key 请通过环境变量占位符（如 ${PUBLICNODE_API_KEY:}）注入，切勿明文提交密钥。
+# - 详细平台说明、免费额度与环境变量开关见 common/README.md。
+# - priority 越小越优先；公共传输层自动在 WS / HTTP 与多平台间故障切换并做失败冷却。
+# - 优先级阶梯（Mainnet）：
+#     5  : 免费 Key 平台（Alchemy / Helius 等，默认关闭，配置环境变量即启用）
+#     10 : PublicNode WebSocket（免 Key 主力）
+#     20 : dRPC WebSocket（免 Key 跨平台 WS 容灾）
+#     30 : PublicNode HTTPS / LlamaRPC（免 Key 一级 HTTPS 备选）
+#     40 : 1RPC / MeowRPC（免 Key 跨平台 HTTPS 备选）
+#     50 : 各链官方公共节点（最终保底）
+# - 修改本文件或通过 file:./chain-rpc.yaml / SW_CHAIN_RPC_CONFIG 覆盖后重启生效。
 # ============================================================
 sw:
   chain-rpc:
@@ -15,101 +21,184 @@ sw:
     cooldown-duration: 30s
     nodes:
       # ==========================================================
-      # Mainnet (prod) — PublicNode WebSocket 主节点 + HTTPS/gRPC 备节点
+      # Mainnet (prod)
       # ==========================================================
-      - { chain: ETH,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-eth-mainnet-ws,        url: wss://ethereum-rpc.publicnode.com,                     priority: 10, min-request-interval-ms: 100 }
-      - { chain: ETH,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-eth-mainnet-http,      url: https://ethereum-rpc.publicnode.com,                   priority: 20, min-request-interval-ms: 200 }
 
-      - { chain: BNB,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-bnb-mainnet-ws,        url: wss://bsc-rpc.publicnode.com,                          priority: 10, min-request-interval-ms: 100 }
-      - { chain: BNB,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-bnb-mainnet-http,      url: https://bsc-rpc.publicnode.com,                        priority: 20, min-request-interval-ms: 200 }
+      # --- ETH (Ethereum Mainnet) ---
+      - { chain: ETH,      network: mainnet, environment: prod, provider: alchemy,    label: alchemy-eth-mainnet-ws,           url: "wss://eth-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",   priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-eth-mainnet-ws,        url: wss://ethereum-rpc.publicnode.com,                         priority: 10, min-request-interval-ms: 100 }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: drpc,       label: drpc-eth-mainnet-ws,              url: wss://eth.drpc.org,                                        priority: 20, min-request-interval-ms: 150 }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-eth-mainnet-http,        url: https://eth.llamarpc.com,                                  priority: 30, min-request-interval-ms: 200 }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-eth-mainnet-http,      url: https://ethereum-rpc.publicnode.com,                       priority: 35, min-request-interval-ms: 200 }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-eth-mainnet-http,            url: https://public.1rpc.io/eth,                                priority: 40, min-request-interval-ms: 250 }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: meowrpc,    label: meowrpc-eth-mainnet-http,         url: https://ethereum.meowrpc.com,                              priority: 45, min-request-interval-ms: 250 }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: cloudflare, label: cloudflare-eth-mainnet-http,      url: https://cloudflare-eth.com,                                priority: 50, min-request-interval-ms: 300 }
 
-      - { chain: POLYGON,  network: mainnet, environment: prod, provider: publicnode, label: publicnode-polygon-mainnet-ws,    url: wss://polygon-bor-rpc.publicnode.com,                  priority: 10, min-request-interval-ms: 100 }
-      - { chain: POLYGON,  network: mainnet, environment: prod, provider: publicnode, label: publicnode-polygon-mainnet-http,  url: https://polygon-bor-rpc.publicnode.com,                priority: 20, min-request-interval-ms: 200 }
+      # --- BNB (BNB Smart Chain) ---
+      - { chain: BNB,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-bnb-mainnet-ws,        url: wss://bsc-rpc.publicnode.com,                              priority: 10, min-request-interval-ms: 100 }
+      - { chain: BNB,      network: mainnet, environment: prod, provider: drpc,       label: drpc-bnb-mainnet-ws,              url: wss://bsc.drpc.org,                                        priority: 20, min-request-interval-ms: 150 }
+      - { chain: BNB,      network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-bnb-mainnet-http,        url: https://binance.llamarpc.com,                              priority: 30, min-request-interval-ms: 200 }
+      - { chain: BNB,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-bnb-mainnet-http,      url: https://bsc-rpc.publicnode.com,                            priority: 35, min-request-interval-ms: 200 }
+      - { chain: BNB,      network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-bnb-mainnet-http,            url: https://public.1rpc.io/bnb,                                priority: 40, min-request-interval-ms: 250 }
+      - { chain: BNB,      network: mainnet, environment: prod, provider: official,   label: bnbchain-mainnet-official,        url: https://bsc-dataseed.bnbchain.org,                         priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-arbitrum-mainnet-ws,   url: wss://arbitrum-one-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
-      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-arbitrum-mainnet-http, url: https://arbitrum-one-rpc.publicnode.com,               priority: 20, min-request-interval-ms: 200 }
+      # --- POLYGON (Polygon PoS) ---
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: alchemy,    label: alchemy-polygon-mainnet-ws,       url: "wss://polygon-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}", priority: 5, min-request-interval-ms: 50, enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: publicnode, label: publicnode-polygon-mainnet-ws,    url: wss://polygon-bor-rpc.publicnode.com,                      priority: 10, min-request-interval-ms: 100 }
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: drpc,       label: drpc-polygon-mainnet-ws,          url: wss://polygon.drpc.org,                                    priority: 20, min-request-interval-ms: 150 }
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-polygon-mainnet-http,    url: https://polygon.llamarpc.com,                              priority: 30, min-request-interval-ms: 200 }
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: publicnode, label: publicnode-polygon-mainnet-http,  url: https://polygon-bor-rpc.publicnode.com,                    priority: 35, min-request-interval-ms: 200 }
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-polygon-mainnet-http,        url: https://public.1rpc.io/matic,                              priority: 40, min-request-interval-ms: 250 }
 
-      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-optimism-mainnet-ws,   url: wss://optimism-rpc.publicnode.com,                     priority: 10, min-request-interval-ms: 100 }
-      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-optimism-mainnet-http, url: https://optimism-rpc.publicnode.com,                   priority: 20, min-request-interval-ms: 200 }
+      # --- ARBITRUM (Arbitrum One) ---
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: alchemy,    label: alchemy-arbitrum-mainnet-ws,      url: "wss://arb-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",  priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-arbitrum-mainnet-ws,   url: wss://arbitrum-one-rpc.publicnode.com,                     priority: 10, min-request-interval-ms: 100 }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: drpc,       label: drpc-arbitrum-mainnet-ws,         url: wss://arbitrum.drpc.org,                                   priority: 20, min-request-interval-ms: 150 }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-arbitrum-mainnet-http,   url: https://arbitrum.llamarpc.com,                             priority: 30, min-request-interval-ms: 200 }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-arbitrum-mainnet-http, url: https://arbitrum-one-rpc.publicnode.com,                   priority: 35, min-request-interval-ms: 200 }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-arbitrum-mainnet-http,       url: https://public.1rpc.io/arb,                                priority: 40, min-request-interval-ms: 250 }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: meowrpc,    label: meowrpc-arbitrum-mainnet-http,    url: https://arbitrum.meowrpc.com,                              priority: 45, min-request-interval-ms: 250 }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: official,   label: arbitrum-mainnet-official,        url: https://arb1.arbitrum.io/rpc,                              priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: BASE,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-base-mainnet-ws,       url: wss://base-rpc.publicnode.com,                         priority: 10, min-request-interval-ms: 100 }
-      - { chain: BASE,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-base-mainnet-http,     url: https://base-rpc.publicnode.com,                       priority: 20, min-request-interval-ms: 200 }
+      # --- OPTIMISM (OP Mainnet) ---
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: alchemy,    label: alchemy-optimism-mainnet-ws,      url: "wss://opt-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",  priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-optimism-mainnet-ws,   url: wss://optimism-rpc.publicnode.com,                         priority: 10, min-request-interval-ms: 100 }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: drpc,       label: drpc-optimism-mainnet-ws,         url: wss://optimism.drpc.org,                                   priority: 20, min-request-interval-ms: 150 }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-optimism-mainnet-http,   url: https://optimism.llamarpc.com,                             priority: 30, min-request-interval-ms: 200 }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-optimism-mainnet-http, url: https://optimism-rpc.publicnode.com,                       priority: 35, min-request-interval-ms: 200 }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-optimism-mainnet-http,       url: https://public.1rpc.io/op,                                 priority: 40, min-request-interval-ms: 250 }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: meowrpc,    label: meowrpc-optimism-mainnet-http,    url: https://optimism.meowrpc.com,                              priority: 45, min-request-interval-ms: 250 }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: official,   label: optimism-mainnet-official,        url: https://mainnet.optimism.io,                               priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-avax-mainnet-ws,       url: wss://avalanche-c-chain-rpc.publicnode.com,            priority: 10, min-request-interval-ms: 100 }
-      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-avax-mainnet-http,     url: https://avalanche-c-chain-rpc.publicnode.com,          priority: 20, min-request-interval-ms: 200 }
+      # --- BASE ---
+      - { chain: BASE,     network: mainnet, environment: prod, provider: alchemy,    label: alchemy-base-mainnet-ws,          url: "wss://base-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}", priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-base-mainnet-ws,       url: wss://base-rpc.publicnode.com,                             priority: 10, min-request-interval-ms: 100 }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: drpc,       label: drpc-base-mainnet-ws,             url: wss://base.drpc.org,                                       priority: 20, min-request-interval-ms: 150 }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-base-mainnet-http,       url: https://base.llamarpc.com,                                 priority: 30, min-request-interval-ms: 200 }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-base-mainnet-http,     url: https://base-rpc.publicnode.com,                           priority: 35, min-request-interval-ms: 200 }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-base-mainnet-http,           url: https://public.1rpc.io/base,                               priority: 40, min-request-interval-ms: 250 }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: official,   label: base-mainnet-official,            url: https://mainnet.base.org,                                  priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: LINEA,    network: mainnet, environment: prod, provider: publicnode, label: publicnode-linea-mainnet-ws,      url: wss://linea-rpc.publicnode.com,                        priority: 10, min-request-interval-ms: 100 }
-      - { chain: LINEA,    network: mainnet, environment: prod, provider: publicnode, label: publicnode-linea-mainnet-http,    url: https://linea-rpc.publicnode.com,                      priority: 20, min-request-interval-ms: 200 }
+      # --- AVAX_C (Avalanche C-Chain) ---
+      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-avax-mainnet-ws,       url: wss://avalanche-c-chain-rpc.publicnode.com,                priority: 10, min-request-interval-ms: 100 }
+      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: drpc,       label: drpc-avax-mainnet-ws,             url: wss://avalanche.drpc.org,                                  priority: 20, min-request-interval-ms: 150 }
+      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-avax-mainnet-http,     url: https://avalanche-c-chain-rpc.publicnode.com,              priority: 30, min-request-interval-ms: 200 }
+      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-avax-mainnet-http,           url: https://public.1rpc.io/avax/c,                             priority: 40, min-request-interval-ms: 250 }
+      - { chain: AVAX_C,   network: mainnet, environment: prod, provider: official,   label: avalanche-mainnet-official,       url: https://api.avax.network/ext/bc/C/rpc,                     priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: SCROLL,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-scroll-mainnet-ws,     url: wss://scroll-rpc.publicnode.com,                       priority: 10, min-request-interval-ms: 100 }
-      - { chain: SCROLL,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-scroll-mainnet-http,   url: https://scroll-rpc.publicnode.com,                     priority: 20, min-request-interval-ms: 200 }
+      # --- LINEA ---
+      - { chain: LINEA,    network: mainnet, environment: prod, provider: publicnode, label: publicnode-linea-mainnet-ws,      url: wss://linea-rpc.publicnode.com,                            priority: 10, min-request-interval-ms: 100 }
+      - { chain: LINEA,    network: mainnet, environment: prod, provider: drpc,       label: drpc-linea-mainnet-ws,            url: wss://linea.drpc.org,                                      priority: 20, min-request-interval-ms: 150 }
+      - { chain: LINEA,    network: mainnet, environment: prod, provider: publicnode, label: publicnode-linea-mainnet-http,    url: https://linea-rpc.publicnode.com,                          priority: 30, min-request-interval-ms: 200 }
+      - { chain: LINEA,    network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-linea-mainnet-http,          url: https://public.1rpc.io/linea,                              priority: 40, min-request-interval-ms: 250 }
+      - { chain: LINEA,    network: mainnet, environment: prod, provider: official,   label: linea-mainnet-official,           url: https://rpc.linea.build,                                   priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: UNICHAIN, network: mainnet, environment: prod, provider: publicnode, label: publicnode-unichain-mainnet-ws,   url: wss://unichain-rpc.publicnode.com,                     priority: 10, min-request-interval-ms: 100 }
-      - { chain: UNICHAIN, network: mainnet, environment: prod, provider: publicnode, label: publicnode-unichain-mainnet-http, url: https://unichain-rpc.publicnode.com,                   priority: 20, min-request-interval-ms: 200 }
+      # --- SCROLL ---
+      - { chain: SCROLL,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-scroll-mainnet-ws,     url: wss://scroll-rpc.publicnode.com,                           priority: 10, min-request-interval-ms: 100 }
+      - { chain: SCROLL,   network: mainnet, environment: prod, provider: drpc,       label: drpc-scroll-mainnet-ws,           url: wss://scroll.drpc.org,                                     priority: 20, min-request-interval-ms: 150 }
+      - { chain: SCROLL,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-scroll-mainnet-http,   url: https://scroll-rpc.publicnode.com,                         priority: 30, min-request-interval-ms: 200 }
+      - { chain: SCROLL,   network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-scroll-mainnet-http,         url: https://public.1rpc.io/scroll,                             priority: 40, min-request-interval-ms: 250 }
+      - { chain: SCROLL,   network: mainnet, environment: prod, provider: official,   label: scroll-mainnet-official,          url: https://rpc.scroll.io,                                     priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: HYPEREVM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-hyperevm-mainnet-ws,   url: wss://hyperliquid-rpc.publicnode.com,                  priority: 10, min-request-interval-ms: 100 }
-      - { chain: HYPEREVM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-hyperevm-mainnet-http, url: https://hyperliquid-rpc.publicnode.com,                priority: 20, min-request-interval-ms: 200 }
+      # --- UNICHAIN ---
+      - { chain: UNICHAIN, network: mainnet, environment: prod, provider: publicnode, label: publicnode-unichain-mainnet-ws,   url: wss://unichain-rpc.publicnode.com,                         priority: 10, min-request-interval-ms: 100 }
+      - { chain: UNICHAIN, network: mainnet, environment: prod, provider: publicnode, label: publicnode-unichain-mainnet-http, url: https://unichain-rpc.publicnode.com,                       priority: 30, min-request-interval-ms: 200 }
+      - { chain: UNICHAIN, network: mainnet, environment: prod, provider: official,   label: unichain-mainnet-official,        url: https://mainnet.unichain.org,                              priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: SOLANA,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-solana-mainnet-ws,     url: wss://solana-rpc.publicnode.com,                       priority: 10, min-request-interval-ms: 100 }
-      - { chain: SOLANA,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-solana-mainnet-http,   url: https://solana-rpc.publicnode.com,                     priority: 20, min-request-interval-ms: 200 }
+      # --- HYPEREVM ---
+      - { chain: HYPEREVM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-hyperevm-mainnet-ws,   url: wss://hyperliquid-rpc.publicnode.com,                      priority: 10, min-request-interval-ms: 100 }
+      - { chain: HYPEREVM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-hyperevm-mainnet-http, url: https://hyperliquid-rpc.publicnode.com,                    priority: 30, min-request-interval-ms: 200 }
+      - { chain: HYPEREVM, network: mainnet, environment: prod, provider: official,   label: hyperevm-mainnet-official,        url: https://rpc.hyperliquid.xyz/evm,                           priority: 50, min-request-interval-ms: 250 }
 
-      - { chain: DOT,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-dot-assethub-mainnet-ws,   url: wss://asset-hub-polkadot-rpc.publicnode.com,       priority: 10, min-request-interval-ms: 100 }
-      - { chain: DOT,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-dot-assethub-mainnet-http, url: https://asset-hub-polkadot-rpc.publicnode.com,     priority: 20, min-request-interval-ms: 200 }
+      # --- SOLANA ---
+      - { chain: SOLANA,   network: mainnet, environment: prod, provider: helius,     label: helius-solana-mainnet-ws,         url: "wss://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY:}", priority: 5,  min-request-interval-ms: 50,  enabled: "${HELIUS_ENABLED:false}" }
+      - { chain: SOLANA,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-solana-mainnet-ws,     url: wss://solana-rpc.publicnode.com,                           priority: 10, min-request-interval-ms: 100 }
+      - { chain: SOLANA,   network: mainnet, environment: prod, provider: drpc,       label: drpc-solana-mainnet-ws,           url: wss://solana.drpc.org,                                     priority: 20, min-request-interval-ms: 200 }
+      - { chain: SOLANA,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-solana-mainnet-http,   url: https://solana-rpc.publicnode.com,                         priority: 30, min-request-interval-ms: 200 }
+      - { chain: SOLANA,   network: mainnet, environment: prod, provider: official,   label: solana-mainnet-official,          url: https://api.mainnet-beta.solana.com,                       priority: 50, min-request-interval-ms: 300 }
 
-      - { chain: BTC,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-btc-mainnet,           url: https://bitcoin-rpc.publicnode.com,                    priority: 10, min-request-interval-ms: 250 }
+      # --- DOT (Polkadot Asset Hub) ---
+      - { chain: DOT,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-dot-assethub-mainnet-ws,   url: wss://asset-hub-polkadot-rpc.publicnode.com,           priority: 10, min-request-interval-ms: 100 }
+      - { chain: DOT,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-dot-assethub-mainnet-http, url: https://asset-hub-polkadot-rpc.publicnode.com,         priority: 30, min-request-interval-ms: 200 }
 
+      # --- BTC ---
+      - { chain: BTC,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-btc-mainnet,           url: https://bitcoin-rpc.publicnode.com,                        priority: 10, min-request-interval-ms: 250 }
+
+      # --- TRON ---
       - { chain: TRON,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-tron-mainnet-grpc,     purpose: rpc,      connection-type: GRPC,      url: tron-grpc.publicnode.com:443,   priority: 10, min-request-interval-ms: 200 }
       - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-fullnode,        purpose: rpc,      connection-type: GRPC,      url: grpc.trongrid.io:50051,         priority: 20, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_MAINNET_API_KEY:}" }
       - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-solidity,        purpose: solidity, connection-type: GRPC,      url: grpc.trongrid.io:50052,         priority: 20, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_MAINNET_API_KEY:}" }
       - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-event,           purpose: event,    connection-type: HTTP_JSON, url: https://api.trongrid.io,        priority: 30, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_MAINNET_API_KEY:}" }
 
-      - { chain: SUI,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-sui-mainnet-grpc,      connection-type: GRPC,      url: sui-grpc.publicnode.com:443,      priority: 10, min-request-interval-ms: 200 }
-      - { chain: APTOS,    network: mainnet, environment: prod, provider: publicnode, label: publicnode-aptos-mainnet-rest,    connection-type: HTTP_REST, url: https://aptos-rest.publicnode.com, priority: 10, min-request-interval-ms: 200 }
-      - { chain: XRP,      network: mainnet, environment: prod, provider: xrpl,       label: xrpl-mainnet-official,            url: https://s1.ripple.com:51234/,                           priority: 10, min-request-interval-ms: 250 }
-      - { chain: NEAR,     network: mainnet, environment: prod, provider: official,   label: near-mainnet-official,            url: https://rpc.mainnet.near.org,                           priority: 10, min-request-interval-ms: 500 }
+      # --- SUI / APTOS / XRP / NEAR ---
+      - { chain: SUI,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-sui-mainnet-grpc,      connection-type: GRPC,      url: sui-grpc.publicnode.com:443,          priority: 10, min-request-interval-ms: 200 }
+      - { chain: SUI,      network: mainnet, environment: prod, provider: official,   label: sui-mainnet-official-grpc,        connection-type: GRPC,      url: fullnode.mainnet.sui.io:443,          priority: 30, min-request-interval-ms: 350 }
+      - { chain: APTOS,    network: mainnet, environment: prod, provider: publicnode, label: publicnode-aptos-mainnet-rest,    connection-type: HTTP_REST, url: https://aptos-rest.publicnode.com,    priority: 10, min-request-interval-ms: 200 }
+      - { chain: APTOS,    network: mainnet, environment: prod, provider: aptoslabs,  label: aptos-mainnet-official-rest,      connection-type: HTTP_REST, url: https://fullnode.mainnet.aptoslabs.com/v1, priority: 30, min-request-interval-ms: 250 }
+      - { chain: XRP,      network: mainnet, environment: prod, provider: xrpl,       label: xrpl-mainnet-official,            url: https://s1.ripple.com:51234/,                              priority: 10, min-request-interval-ms: 250 }
+      - { chain: NEAR,     network: mainnet, environment: prod, provider: official,   label: near-mainnet-official,            url: https://rpc.mainnet.near.org,                              priority: 10, min-request-interval-ms: 500 }
 
       # ==========================================================
-      # Testnet (*: dev / test2 等非生产环境共用) — PublicNode WS 主 + 官方/备选 HTTP 备
+      # Testnet (*: dev / test2 等非生产环境共用)
       # ==========================================================
-      - { chain: ETH,      network: sepolia, environment: "*", provider: publicnode, label: publicnode-eth-sepolia-ws,        url: wss://ethereum-sepolia-rpc.publicnode.com,              priority: 10, min-request-interval-ms: 100 }
-      - { chain: ETH,      network: sepolia, environment: "*", provider: publicnode, label: publicnode-eth-sepolia-http,      url: https://ethereum-sepolia-rpc.publicnode.com,            priority: 20, min-request-interval-ms: 300 }
+      - { chain: ETH,      network: sepolia, environment: "*", provider: alchemy,    label: alchemy-eth-sepolia-ws,           url: "wss://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",  priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: ETH,      network: sepolia, environment: "*", provider: publicnode, label: publicnode-eth-sepolia-ws,        url: wss://ethereum-sepolia-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
+      - { chain: ETH,      network: sepolia, environment: "*", provider: drpc,       label: drpc-eth-sepolia-ws,              url: wss://sepolia.drpc.org,                                    priority: 20, min-request-interval-ms: 200 }
+      - { chain: ETH,      network: sepolia, environment: "*", provider: publicnode, label: publicnode-eth-sepolia-http,      url: https://ethereum-sepolia-rpc.publicnode.com,               priority: 30, min-request-interval-ms: 300 }
+      - { chain: ETH,      network: sepolia, environment: "*", provider: 1rpc,       label: 1rpc-eth-sepolia-http,            url: https://public.1rpc.io/sepolia,                            priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: BNB,      network: testnet, environment: "*", provider: publicnode, label: publicnode-bnb-testnet-ws,        url: wss://bsc-testnet-rpc.publicnode.com,                   priority: 10, min-request-interval-ms: 100 }
-      - { chain: BNB,      network: testnet, environment: "*", provider: official,   label: bnbchain-testnet-official,        url: https://bsc-testnet.bnbchain.org,                       priority: 20, min-request-interval-ms: 150 }
-      - { chain: BNB,      network: testnet, environment: "*", provider: publicnode, label: publicnode-bnb-testnet-http,      url: https://bsc-testnet-rpc.publicnode.com,                 priority: 30, min-request-interval-ms: 300 }
+      - { chain: BNB,      network: testnet, environment: "*", provider: publicnode, label: publicnode-bnb-testnet-ws,        url: wss://bsc-testnet-rpc.publicnode.com,                      priority: 10, min-request-interval-ms: 100 }
+      - { chain: BNB,      network: testnet, environment: "*", provider: drpc,       label: drpc-bnb-testnet-ws,              url: wss://bsc-testnet.drpc.org,                                priority: 20, min-request-interval-ms: 200 }
+      - { chain: BNB,      network: testnet, environment: "*", provider: official,   label: bnbchain-testnet-official,        url: https://bsc-testnet.bnbchain.org,                          priority: 30, min-request-interval-ms: 150 }
+      - { chain: BNB,      network: testnet, environment: "*", provider: publicnode, label: publicnode-bnb-testnet-http,      url: https://bsc-testnet-rpc.publicnode.com,                    priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: POLYGON,  network: amoy,    environment: "*", provider: publicnode, label: publicnode-polygon-amoy-ws,       url: wss://polygon-amoy-bor-rpc.publicnode.com,              priority: 10, min-request-interval-ms: 100 }
-      - { chain: POLYGON,  network: amoy,    environment: "*", provider: drpc,       label: polygon-amoy-official-drpc,       url: https://polygon-amoy.drpc.org,                          priority: 20, min-request-interval-ms: 250 }
-      - { chain: POLYGON,  network: amoy,    environment: "*", provider: publicnode, label: publicnode-polygon-amoy-http,     url: https://polygon-amoy-bor-rpc.publicnode.com,            priority: 30, min-request-interval-ms: 300 }
+      - { chain: POLYGON,  network: amoy,    environment: "*", provider: publicnode, label: publicnode-polygon-amoy-ws,       url: wss://polygon-amoy-bor-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
+      - { chain: POLYGON,  network: amoy,    environment: "*", provider: drpc,       label: drpc-polygon-amoy-ws,             url: wss://polygon-amoy.drpc.org,                               priority: 20, min-request-interval-ms: 200 }
+      - { chain: POLYGON,  network: amoy,    environment: "*", provider: drpc,       label: polygon-amoy-official-drpc,       url: https://polygon-amoy.drpc.org,                             priority: 30, min-request-interval-ms: 250 }
+      - { chain: POLYGON,  network: amoy,    environment: "*", provider: publicnode, label: publicnode-polygon-amoy-http,     url: https://polygon-amoy-bor-rpc.publicnode.com,               priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-arbitrum-sepolia-ws,   url: wss://arbitrum-sepolia-rpc.publicnode.com,              priority: 10, min-request-interval-ms: 100 }
-      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: official,   label: arbitrum-sepolia-official,        url: https://sepolia-rollup.arbitrum.io/rpc,                 priority: 20, min-request-interval-ms: 250 }
-      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-arbitrum-sepolia-http, url: https://arbitrum-sepolia-rpc.publicnode.com,            priority: 30, min-request-interval-ms: 300 }
+      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-arbitrum-sepolia-ws,   url: wss://arbitrum-sepolia-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
+      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: drpc,       label: drpc-arbitrum-sepolia-ws,         url: wss://arbitrum-sepolia.drpc.org,                           priority: 20, min-request-interval-ms: 200 }
+      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: official,   label: arbitrum-sepolia-official,        url: https://sepolia-rollup.arbitrum.io/rpc,                    priority: 30, min-request-interval-ms: 250 }
+      - { chain: ARBITRUM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-arbitrum-sepolia-http, url: https://arbitrum-sepolia-rpc.publicnode.com,               priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-optimism-sepolia-ws,   url: wss://optimism-sepolia-rpc.publicnode.com,              priority: 10, min-request-interval-ms: 100 }
-      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: official,   label: optimism-sepolia-official,        url: https://sepolia.optimism.io,                            priority: 20, min-request-interval-ms: 250 }
-      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-optimism-sepolia-http, url: https://optimism-sepolia-rpc.publicnode.com,            priority: 30, min-request-interval-ms: 300 }
+      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-optimism-sepolia-ws,   url: wss://optimism-sepolia-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
+      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: drpc,       label: drpc-optimism-sepolia-ws,         url: wss://optimism-sepolia.drpc.org,                           priority: 20, min-request-interval-ms: 200 }
+      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: official,   label: optimism-sepolia-official,        url: https://sepolia.optimism.io,                               priority: 30, min-request-interval-ms: 250 }
+      - { chain: OPTIMISM, network: sepolia, environment: "*", provider: publicnode, label: publicnode-optimism-sepolia-http, url: https://optimism-sepolia-rpc.publicnode.com,               priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: BASE,     network: sepolia, environment: "*", provider: publicnode, label: publicnode-base-sepolia-ws,       url: wss://base-sepolia-rpc.publicnode.com,                  priority: 10, min-request-interval-ms: 100 }
-      - { chain: BASE,     network: sepolia, environment: "*", provider: official,   label: base-sepolia-official,            url: https://sepolia.base.org,                               priority: 20, min-request-interval-ms: 250 }
-      - { chain: BASE,     network: sepolia, environment: "*", provider: publicnode, label: publicnode-base-sepolia-http,     url: https://base-sepolia-rpc.publicnode.com,                priority: 30, min-request-interval-ms: 300 }
+      - { chain: BASE,     network: sepolia, environment: "*", provider: publicnode, label: publicnode-base-sepolia-ws,       url: wss://base-sepolia-rpc.publicnode.com,                     priority: 10, min-request-interval-ms: 100 }
+      - { chain: BASE,     network: sepolia, environment: "*", provider: drpc,       label: drpc-base-sepolia-ws,             url: wss://base-sepolia.drpc.org,                               priority: 20, min-request-interval-ms: 200 }
+      - { chain: BASE,     network: sepolia, environment: "*", provider: official,   label: base-sepolia-official,            url: https://sepolia.base.org,                                  priority: 30, min-request-interval-ms: 250 }
+      - { chain: BASE,     network: sepolia, environment: "*", provider: publicnode, label: publicnode-base-sepolia-http,     url: https://base-sepolia-rpc.publicnode.com,                   priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: publicnode, label: publicnode-avax-fuji-ws,          url: wss://avalanche-fuji-c-chain-rpc.publicnode.com,        priority: 10, min-request-interval-ms: 100 }
-      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: official,   label: avalanche-fuji-official,          url: https://api.avax-test.network/ext/bc/C/rpc,             priority: 20, min-request-interval-ms: 250 }
-      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: publicnode, label: publicnode-avax-fuji-http,        url: https://avalanche-fuji-c-chain-rpc.publicnode.com,      priority: 30, min-request-interval-ms: 300 }
+      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: publicnode, label: publicnode-avax-fuji-ws,          url: wss://avalanche-fuji-c-chain-rpc.publicnode.com,           priority: 10, min-request-interval-ms: 100 }
+      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: drpc,       label: drpc-avax-fuji-ws,                url: wss://avalanche-fuji.drpc.org,                             priority: 20, min-request-interval-ms: 200 }
+      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: official,   label: avalanche-fuji-official,          url: https://api.avax-test.network/ext/bc/C/rpc,                priority: 30, min-request-interval-ms: 250 }
+      - { chain: AVAX_C,   network: fuji,    environment: "*", provider: publicnode, label: publicnode-avax-fuji-http,        url: https://avalanche-fuji-c-chain-rpc.publicnode.com,         priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: LINEA,    network: sepolia, environment: "*", provider: publicnode, label: publicnode-linea-sepolia-ws,      url: wss://linea-sepolia-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
-      - { chain: LINEA,    network: sepolia, environment: "*", provider: publicnode, label: publicnode-linea-sepolia-http,    url: https://linea-sepolia-rpc.publicnode.com,               priority: 20, min-request-interval-ms: 300 }
+      - { chain: LINEA,    network: sepolia, environment: "*", provider: publicnode, label: publicnode-linea-sepolia-ws,      url: wss://linea-sepolia-rpc.publicnode.com,                    priority: 10, min-request-interval-ms: 100 }
+      - { chain: LINEA,    network: sepolia, environment: "*", provider: drpc,       label: drpc-linea-sepolia-ws,            url: wss://linea-sepolia.drpc.org,                              priority: 20, min-request-interval-ms: 200 }
+      - { chain: LINEA,    network: sepolia, environment: "*", provider: official,   label: official-linea-sepolia,           url: https://rpc.sepolia.linea.build,                           priority: 30, min-request-interval-ms: 250 }
+      - { chain: LINEA,    network: sepolia, environment: "*", provider: publicnode, label: publicnode-linea-sepolia-http,    url: https://linea-sepolia-rpc.publicnode.com,                  priority: 40, min-request-interval-ms: 300 }
 
-      - { chain: UNICHAIN, network: sepolia, environment: "*", provider: publicnode, label: publicnode-unichain-sepolia-ws,   url: wss://unichain-sepolia-rpc.publicnode.com,              priority: 10, min-request-interval-ms: 100 }
-      - { chain: UNICHAIN, network: sepolia, environment: "*", provider: publicnode, label: publicnode-unichain-sepolia-http, url: https://unichain-sepolia-rpc.publicnode.com,            priority: 20, min-request-interval-ms: 300 }
+      - { chain: SCROLL,   network: sepolia, environment: "*", provider: official,   label: official-scroll-sepolia,          url: https://sepolia-rpc.scroll.io,                             priority: 10, min-request-interval-ms: 300 }
+      - { chain: SCROLL,   network: sepolia, environment: "*", provider: drpc,       label: drpc-scroll-sepolia-ws,           url: wss://scroll-sepolia.drpc.org,                             priority: 20, min-request-interval-ms: 250 }
 
-      - { chain: BTC,      network: testnet3, environment: "*", provider: publicnode, label: publicnode-btc-testnet,          url: https://bitcoin-testnet-rpc.publicnode.com,             priority: 10, min-request-interval-ms: 500 }
+      - { chain: UNICHAIN, network: sepolia, environment: "*", provider: publicnode, label: publicnode-unichain-sepolia-ws,   url: wss://unichain-sepolia-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
+      - { chain: UNICHAIN, network: sepolia, environment: "*", provider: publicnode, label: publicnode-unichain-sepolia-http, url: https://unichain-sepolia-rpc.publicnode.com,               priority: 30, min-request-interval-ms: 300 }
+
+      - { chain: HYPEREVM, network: testnet, environment: "*", provider: official,   label: official-hyperevm-testnet,        url: https://rpc.hyperliquid-testnet.xyz/evm,                   priority: 10, min-request-interval-ms: 500 }
+
+      - { chain: BTC,      network: testnet3, environment: "*", provider: publicnode, label: publicnode-btc-testnet,          url: https://bitcoin-testnet-rpc.publicnode.com,                priority: 10, min-request-interval-ms: 500 }
       - { chain: LTC,      network: testnet,  environment: "*", provider: litecoinspace, label: litecoinspace-testnet,        connection-type: ESPLORA_HTTP, url: https://litecoinspace.org/testnet/api, priority: 10, min-request-interval-ms: 1000 }
-      - { chain: DOGE,     network: testnet,  environment: "*", provider: tatum,      label: tatum-doge-testnet,              url: https://dogecoin-testnet.gateway.tatum.io,              priority: 10, min-request-interval-ms: 1000 }
-      - { chain: BCH,      network: testnet,  environment: "*", provider: tatum,      label: tatum-bch-testnet,               url: https://bitcoin-cash-testnet.gateway.tatum.io,          priority: 10, min-request-interval-ms: 1000 }
+      - { chain: DOGE,     network: testnet,  environment: "*", provider: tatum,      label: tatum-doge-testnet,              url: https://dogecoin-testnet.gateway.tatum.io,                 priority: 10, min-request-interval-ms: 1000 }
+      - { chain: BCH,      network: testnet,  environment: "*", provider: tatum,      label: tatum-bch-testnet,               url: https://bitcoin-cash-testnet.gateway.tatum.io,             priority: 10, min-request-interval-ms: 1000 }
 
-      - { chain: SOLANA,   network: devnet,   environment: "*", provider: official,   label: solana-devnet-public,            url: https://api.devnet.solana.com,                          priority: 10, min-request-interval-ms: 300 }
+      - { chain: SOLANA,   network: devnet,   environment: "*", provider: helius,     label: helius-solana-devnet-ws,         url: "wss://devnet.helius-rpc.com/?api-key=${HELIUS_API_KEY:}", priority: 5,  min-request-interval-ms: 50,  enabled: "${HELIUS_ENABLED:false}" }
+      - { chain: SOLANA,   network: devnet,   environment: "*", provider: official,   label: solana-devnet-public,            url: https://api.devnet.solana.com,                             priority: 10, min-request-interval-ms: 300 }
+      - { chain: SOLANA,   network: devnet,   environment: "*", provider: drpc,       label: drpc-solana-devnet-ws,           url: wss://solana-devnet.drpc.org,                              priority: 20, min-request-interval-ms: 300 }
+
       - { chain: TON,      network: testnet,  environment: "*", provider: toncenter,  label: toncenter-testnet,               purpose: rpc,     connection-type: HTTP_JSON, url: https://testnet.toncenter.com/api/v2, priority: 10, min-request-interval-ms: 100, auth-type: API_KEY_OPTIONAL, auth-header-name: X-API-Key, api-key: "${TONCENTER_TESTNET_API_KEY:}" }
       - { chain: TON,      network: testnet,  environment: "*", provider: tonapi,     label: tonapi-testnet,                  purpose: indexer, connection-type: HTTP_JSON, url: https://testnet.tonapi.io,            priority: 20, min-request-interval-ms: 1050, auth-type: BEARER, auth-header-name: Authorization, api-key: "${TONAPI_TESTNET_API_KEY:}" }
 
@@ -127,9 +216,6 @@ sw:
       - { chain: XRP,      network: testnet,  environment: "*", provider: tatum,      label: tatum-xrp-testnet,               url: https://ripple-testnet.gateway.tatum.io,                priority: 30, min-request-interval-ms: 500 }
 
       - { chain: NEAR,     network: testnet,  environment: "*", provider: official,   label: near-testnet-official,           url: https://rpc.testnet.near.org,                           priority: 10, min-request-interval-ms: 500 }
-
-      - { chain: HYPEREVM,  network: testnet, environment: "*", provider: official,   label: official-hyperevm-testnet,       url: https://rpc.hyperliquid-testnet.xyz/evm,              priority: 10, min-request-interval-ms: 500 }
-      - { chain: SCROLL,    network: sepolia, environment: "*", provider: official,   label: official-scroll-sepolia,         url: https://sepolia-rpc.scroll.io,                        priority: 10, min-request-interval-ms: 500 }
       - { chain: HYPERCORE, network: testnet, environment: "*", provider: official,   label: official-hypercore-testnet-info, purpose: info,     connection-type: HTTP_JSON, url: https://api.hyperliquid-testnet.xyz, priority: 10, min-request-interval-ms: 500 }
       - { chain: HYPERCORE, network: testnet, environment: "*", provider: official,   label: official-hypercore-testnet-exch, purpose: exchange, connection-type: HTTP_JSON, url: https://api.hyperliquid-testnet.xyz, priority: 10, min-request-interval-ms: 500 }
-      - { chain: DOT,       network: westend, environment: "*", provider: official,   label: polkadot-westend-assethub-ws,    url: wss://westend-asset-hub-rpc.polkadot.io,              priority: 10, min-request-interval-ms: 250, enabled: false }
+      - { chain: DOT,       network: westend, environment: "*", provider: official,   label: polkadot-westend-assethub-ws,    url: wss://westend-asset-hub-rpc.polkadot.io,                priority: 10, min-request-interval-ms: 250, enabled: false }
