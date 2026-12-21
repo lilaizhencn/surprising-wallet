@@ -18,7 +18,7 @@ spring:
     import:
       - classpath:chain-rpc.yaml
       - optional:file:./chain-rpc.yaml
-      - optional:file:${SW_CHAIN_RPC_CONFIG:}
+      - optional:file:./config/chain-rpc.yaml
   jackson:
     deserialization:
       fail-on-unknown-properties: true

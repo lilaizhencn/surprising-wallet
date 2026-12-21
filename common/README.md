@@ -23,13 +23,13 @@
 
 1. `classpath:chain-rpc.yaml`（随 `common` JAR 打包的默认多平台配置）
 2. `optional:file:./chain-rpc.yaml`（部署同级目录覆盖文件）
-3. `optional:file:${SW_CHAIN_RPC_CONFIG:}`（通过环境变量指定外部路径）
+3. `optional:file:./config/chain-rpc.yaml`（部署 `config/` 目录覆盖文件）
 
 ### 主网默认优先级阶梯
 
 | Priority | 层级 | 默认状态 | 说明 |
 |---:|---|---|---|
-| `5` | 免费 Key 平台（Alchemy / Helius） | 默认关闭 | 配置 API Key 与启用环境变量后自动成为最高优先级 |
+| `5` | 免费 Key 平台（Alchemy / Helius） | 默认关闭 (`enabled: false`) | 在外部 `chain-rpc.yaml` 中填入 Key 并将 `enabled` 改为 `true` 后重启即生效 |
 | `10` | PublicNode WebSocket (`wss://`) | 默认启用 | 免 Key 主力长连接通道 |
 | `20` | dRPC WebSocket (`wss://`) | 默认启用 | 免 Key 跨平台 WS 容灾 |
 | `30–35` | LlamaRPC / PublicNode HTTPS | 默认启用 | 免 Key 一级 HTTPS 备选 |
@@ -56,23 +56,23 @@
 
 ---
 
-### B. 注册即享高免费额度的平台（按需通过环境变量开启）
+### B. 注册即享高免费额度的平台（按需在外部 `chain-rpc.yaml` 中填 Key 启用）
 
-| 平台 | 官网 | 免费额度 | 支持协议 | 本项目覆盖链 | 启用环境变量 |
+| 平台 | 官网 | 免费额度 | 支持协议 | 本项目覆盖链 | 启用方式（在部署目录 `chain-rpc.yaml` 中修改） |
 |---|---|---|---|---|---|
-| **Alchemy** | https://www.alchemy.com | 约 **30M Compute Units / 月**（免费层支持 WS 与大多数 EVM/L2） | `WSS` / `HTTPS` | ETH, POLYGON, ARBITRUM, OPTIMISM, BASE（及 Sepolia 等测试网） | `ALCHEMY_ENABLED=true`<br>`ALCHEMY_API_KEY=<你的Key>` |
-| **Helius** | https://www.helius.dev | 约 **1M Credits / 月**（Solana 专用，WS 与交易落地极稳） | `WSS` / `HTTPS` | SOLANA (Mainnet / Devnet) | `HELIUS_ENABLED=true`<br>`HELIUS_API_KEY=<你的Key>` |
-| **TronGrid** | https://www.trongrid.io | 免费账号提供每日免费请求额度（免 Key 也可低频访问，填 Key 提升配额） | `gRPC` / `HTTPS` | TRON (Mainnet / Nile) | `TRONGRID_MAINNET_API_KEY=<你的Key>`<br>`TRONGRID_NILE_API_KEY=<你的Key>` |
-| **TON Center** | https://toncenter.com | 免 Key 限 1 RPS；注册免费 Key 后可提升至更高 RPS | `HTTP_JSON` | TON (Testnet / Mainnet) | `TONCENTER_TESTNET_API_KEY=<你的Key>` |
-| **TON API** (TonConsole) | https://tonconsole.com | 免费套餐提供基础索引请求额度 | `HTTP_JSON` | TON (Indexer) | `TONAPI_TESTNET_API_KEY=<你的Key>` |
+| **Alchemy** | https://www.alchemy.com | 约 **30M Compute Units / 月**（免费层支持 WS 与大多数 EVM/L2） | `WSS` / `HTTPS` | ETH, POLYGON, ARBITRUM, OPTIMISM, BASE（及 Sepolia 等测试网） | 将对应节点 `url` 中的 `YOUR_ALCHEMY_KEY` 替换为真实 Key，并设 `enabled: true` |
+| **Helius** | https://www.helius.dev | 约 **1M Credits / 月**（Solana 专用，WS 与交易落地极稳） | `WSS` / `HTTPS` | SOLANA (Mainnet / Devnet) | 将对应节点 `url` 中的 `YOUR_HELIUS_KEY` 替换为真实 Key，并设 `enabled: true` |
+| **TronGrid** | https://www.trongrid.io | 免费账号提供每日免费请求额度（免 Key 也可低频访问，填 Key 提升配额） | `gRPC` / `HTTPS` | TRON (Mainnet / Nile) | 在对应节点填入 `api-key: "<你的Key>"` |
+| **TON Center** | https://toncenter.com | 免 Key 限 1 RPS；注册免费 Key 后可提升至更高 RPS | `HTTP_JSON` | TON (Testnet / Mainnet) | 在对应节点填入 `api-key: "<你的Key>"` |
+| **TON API** (TonConsole) | https://tonconsole.com | 免费套餐提供基础索引请求额度 | `HTTP_JSON` | TON (Indexer) | 在对应节点填入 `api-key: "<你的Key>"` |
 
-> 其他主流免费起步平台（如 **Infura** `https://www.infura.io`、**QuickNode** `https://www.quicknode.com`、**Ankr** `https://www.ankr.com/rpc`、**Chainstack** `https://chainstack.com`）也可按相同格式直接追加到外部 `chain-rpc.yaml` 中，无需修改任何 Java 代码。
+> 其他主流免费起步平台（如 **Infura** `https://www.infura.io`、**QuickNode** `https://www.quicknode.com`、**Ankr** `https://www.ankr.com/rpc`、**Chainstack** `https://chainstack.com`）也可按相同格式直接追加到部署目录的 `chain-rpc.yaml` 中，无需修改任何 Java 代码。
 
 ---
 
 ## 4. 新增或自定义节点示例
 
-在部署目录创建 `chain-rpc.yaml`（或指定 `SW_CHAIN_RPC_CONFIG=/etc/wallet/chain-rpc.yaml`）：
+在部署目录创建 `./chain-rpc.yaml` 或 `./config/chain-rpc.yaml`（外部配置文件不要提交到 Git 仓库）：
 
 ```yaml
 sw:
@@ -87,11 +87,11 @@ sw:
         environment: prod
         provider: quicknode
         label: quicknode-eth-mainnet-ws
-        url: "wss://your-endpoint.quiknode.pro/${QUICKNODE_TOKEN}/"
+        url: wss://your-endpoint.quiknode.pro/your-token/
         priority: 5
         min-request-interval-ms: 50
         enabled: true
 ```
 
-- 切勿将真实 API Key / Token 明文提交到 Git 仓库，统一通过 `${ENV_VAR:}` 环境变量注入。
+- 包含真实 API Key / Token 的外部 `chain-rpc.yaml` 仅放在部署主机本地（建议 `chmod 600`），切勿提交到 Git 仓库。
 - 运行时可在 Console 链详情页以**只读方式**查看已加载的脱敏节点列表、冷却状态，并点击 `Test` 实时验证连通性。

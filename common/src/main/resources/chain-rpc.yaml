@@ -2,21 +2,21 @@
 # 统一链 RPC 节点配置文件（wallet-api 与 wallet-approval 共用）
 #
 # 说明：
-# - 详细平台说明、免费额度与环境变量开关见 common/README.md。
+# - 详细平台说明、免费额度与启用方式见 common/README.md。
 # - priority 越小越优先；公共传输层自动在 WS / HTTP 与多平台间故障切换并做失败冷却。
 # - 优先级阶梯（Mainnet）：
-#     5  : 免费 Key 平台（Alchemy / Helius 等，默认关闭，配置环境变量即启用）
+#     5  : 免费 Key 平台（Alchemy / Helius 等，默认 enabled: false，填入 Key 改 true 重启即生效）
 #     10 : PublicNode WebSocket（免 Key 主力）
 #     20 : dRPC WebSocket（免 Key 跨平台 WS 容灾）
 #     30 : PublicNode HTTPS / LlamaRPC（免 Key 一级 HTTPS 备选）
 #     40 : 1RPC / MeowRPC（免 Key 跨平台 HTTPS 备选）
 #     50 : 各链官方公共节点（最终保底）
-# - 修改本文件或通过 file:./chain-rpc.yaml / SW_CHAIN_RPC_CONFIG 覆盖后重启生效。
+# - 部署时可直接修改本文件，或在运行目录放置 ./chain-rpc.yaml / ./config/chain-rpc.yaml 覆盖，重启生效。
 # ============================================================
 sw:
   chain-rpc:
     default-timeout: 15s
-    max-concurrent-requests: ${SW_RPC_MAX_CONCURRENT_REQUESTS:4}
+    max-concurrent-requests: 4
     cooldown-after-failures: 3
     cooldown-duration: 30s
     nodes:
@@ -25,7 +25,7 @@ sw:
       # ==========================================================
 
       # --- ETH (Ethereum Mainnet) ---
-      - { chain: ETH,      network: mainnet, environment: prod, provider: alchemy,    label: alchemy-eth-mainnet-ws,           url: "wss://eth-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",   priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: ETH,      network: mainnet, environment: prod, provider: alchemy,    label: alchemy-eth-mainnet-ws,           url: wss://eth-mainnet.g.alchemy.com/v2/YOUR_ALCHEMY_KEY,     priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: ETH,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-eth-mainnet-ws,        url: wss://ethereum-rpc.publicnode.com,                         priority: 10, min-request-interval-ms: 100 }
       - { chain: ETH,      network: mainnet, environment: prod, provider: drpc,       label: drpc-eth-mainnet-ws,              url: wss://eth.drpc.org,                                        priority: 20, min-request-interval-ms: 150 }
       - { chain: ETH,      network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-eth-mainnet-http,        url: https://eth.llamarpc.com,                                  priority: 30, min-request-interval-ms: 200 }
@@ -43,7 +43,7 @@ sw:
       - { chain: BNB,      network: mainnet, environment: prod, provider: official,   label: bnbchain-mainnet-official,        url: https://bsc-dataseed.bnbchain.org,                         priority: 50, min-request-interval-ms: 250 }
 
       # --- POLYGON (Polygon PoS) ---
-      - { chain: POLYGON,  network: mainnet, environment: prod, provider: alchemy,    label: alchemy-polygon-mainnet-ws,       url: "wss://polygon-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}", priority: 5, min-request-interval-ms: 50, enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: POLYGON,  network: mainnet, environment: prod, provider: alchemy,    label: alchemy-polygon-mainnet-ws,       url: wss://polygon-mainnet.g.alchemy.com/v2/YOUR_ALCHEMY_KEY, priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: POLYGON,  network: mainnet, environment: prod, provider: publicnode, label: publicnode-polygon-mainnet-ws,    url: wss://polygon-bor-rpc.publicnode.com,                      priority: 10, min-request-interval-ms: 100 }
       - { chain: POLYGON,  network: mainnet, environment: prod, provider: drpc,       label: drpc-polygon-mainnet-ws,          url: wss://polygon.drpc.org,                                    priority: 20, min-request-interval-ms: 150 }
       - { chain: POLYGON,  network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-polygon-mainnet-http,    url: https://polygon.llamarpc.com,                              priority: 30, min-request-interval-ms: 200 }
@@ -51,7 +51,7 @@ sw:
       - { chain: POLYGON,  network: mainnet, environment: prod, provider: 1rpc,       label: 1rpc-polygon-mainnet-http,        url: https://public.1rpc.io/matic,                              priority: 40, min-request-interval-ms: 250 }
 
       # --- ARBITRUM (Arbitrum One) ---
-      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: alchemy,    label: alchemy-arbitrum-mainnet-ws,      url: "wss://arb-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",  priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: ARBITRUM, network: mainnet, environment: prod, provider: alchemy,    label: alchemy-arbitrum-mainnet-ws,      url: wss://arb-mainnet.g.alchemy.com/v2/YOUR_ALCHEMY_KEY,     priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: ARBITRUM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-arbitrum-mainnet-ws,   url: wss://arbitrum-one-rpc.publicnode.com,                     priority: 10, min-request-interval-ms: 100 }
       - { chain: ARBITRUM, network: mainnet, environment: prod, provider: drpc,       label: drpc-arbitrum-mainnet-ws,         url: wss://arbitrum.drpc.org,                                   priority: 20, min-request-interval-ms: 150 }
       - { chain: ARBITRUM, network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-arbitrum-mainnet-http,   url: https://arbitrum.llamarpc.com,                             priority: 30, min-request-interval-ms: 200 }
@@ -61,7 +61,7 @@ sw:
       - { chain: ARBITRUM, network: mainnet, environment: prod, provider: official,   label: arbitrum-mainnet-official,        url: https://arb1.arbitrum.io/rpc,                              priority: 50, min-request-interval-ms: 250 }
 
       # --- OPTIMISM (OP Mainnet) ---
-      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: alchemy,    label: alchemy-optimism-mainnet-ws,      url: "wss://opt-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",  priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: OPTIMISM, network: mainnet, environment: prod, provider: alchemy,    label: alchemy-optimism-mainnet-ws,      url: wss://opt-mainnet.g.alchemy.com/v2/YOUR_ALCHEMY_KEY,     priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: OPTIMISM, network: mainnet, environment: prod, provider: publicnode, label: publicnode-optimism-mainnet-ws,   url: wss://optimism-rpc.publicnode.com,                         priority: 10, min-request-interval-ms: 100 }
       - { chain: OPTIMISM, network: mainnet, environment: prod, provider: drpc,       label: drpc-optimism-mainnet-ws,         url: wss://optimism.drpc.org,                                   priority: 20, min-request-interval-ms: 150 }
       - { chain: OPTIMISM, network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-optimism-mainnet-http,   url: https://optimism.llamarpc.com,                             priority: 30, min-request-interval-ms: 200 }
@@ -71,7 +71,7 @@ sw:
       - { chain: OPTIMISM, network: mainnet, environment: prod, provider: official,   label: optimism-mainnet-official,        url: https://mainnet.optimism.io,                               priority: 50, min-request-interval-ms: 250 }
 
       # --- BASE ---
-      - { chain: BASE,     network: mainnet, environment: prod, provider: alchemy,    label: alchemy-base-mainnet-ws,          url: "wss://base-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY:}", priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: BASE,     network: mainnet, environment: prod, provider: alchemy,    label: alchemy-base-mainnet-ws,          url: wss://base-mainnet.g.alchemy.com/v2/YOUR_ALCHEMY_KEY,    priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: BASE,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-base-mainnet-ws,       url: wss://base-rpc.publicnode.com,                             priority: 10, min-request-interval-ms: 100 }
       - { chain: BASE,     network: mainnet, environment: prod, provider: drpc,       label: drpc-base-mainnet-ws,             url: wss://base.drpc.org,                                       priority: 20, min-request-interval-ms: 150 }
       - { chain: BASE,     network: mainnet, environment: prod, provider: llamarpc,   label: llamarpc-base-mainnet-http,       url: https://base.llamarpc.com,                                 priority: 30, min-request-interval-ms: 200 }
@@ -111,7 +111,7 @@ sw:
       - { chain: HYPEREVM, network: mainnet, environment: prod, provider: official,   label: hyperevm-mainnet-official,        url: https://rpc.hyperliquid.xyz/evm,                           priority: 50, min-request-interval-ms: 250 }
 
       # --- SOLANA ---
-      - { chain: SOLANA,   network: mainnet, environment: prod, provider: helius,     label: helius-solana-mainnet-ws,         url: "wss://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY:}", priority: 5,  min-request-interval-ms: 50,  enabled: "${HELIUS_ENABLED:false}" }
+      - { chain: SOLANA,   network: mainnet, environment: prod, provider: helius,     label: helius-solana-mainnet-ws,         url: "wss://mainnet.helius-rpc.com/?api-key=YOUR_HELIUS_KEY", priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: SOLANA,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-solana-mainnet-ws,     url: wss://solana-rpc.publicnode.com,                           priority: 10, min-request-interval-ms: 100 }
       - { chain: SOLANA,   network: mainnet, environment: prod, provider: drpc,       label: drpc-solana-mainnet-ws,           url: wss://solana.drpc.org,                                     priority: 20, min-request-interval-ms: 200 }
       - { chain: SOLANA,   network: mainnet, environment: prod, provider: publicnode, label: publicnode-solana-mainnet-http,   url: https://solana-rpc.publicnode.com,                         priority: 30, min-request-interval-ms: 200 }
@@ -126,9 +126,9 @@ sw:
 
       # --- TRON ---
       - { chain: TRON,     network: mainnet, environment: prod, provider: publicnode, label: publicnode-tron-mainnet-grpc,     purpose: rpc,      connection-type: GRPC,      url: tron-grpc.publicnode.com:443,   priority: 10, min-request-interval-ms: 200 }
-      - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-fullnode,        purpose: rpc,      connection-type: GRPC,      url: grpc.trongrid.io:50051,         priority: 20, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_MAINNET_API_KEY:}" }
-      - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-solidity,        purpose: solidity, connection-type: GRPC,      url: grpc.trongrid.io:50052,         priority: 20, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_MAINNET_API_KEY:}" }
-      - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-event,           purpose: event,    connection-type: HTTP_JSON, url: https://api.trongrid.io,        priority: 30, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_MAINNET_API_KEY:}" }
+      - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-fullnode,        purpose: rpc,      connection-type: GRPC,      url: grpc.trongrid.io:50051,         priority: 20, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
+      - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-solidity,        purpose: solidity, connection-type: GRPC,      url: grpc.trongrid.io:50052,         priority: 20, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
+      - { chain: TRON,     network: mainnet, environment: prod, provider: trongrid,   label: trongrid-mainnet-event,           purpose: event,    connection-type: HTTP_JSON, url: https://api.trongrid.io,        priority: 30, min-request-interval-ms: 500, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
 
       # --- SUI / APTOS / XRP / NEAR ---
       - { chain: SUI,      network: mainnet, environment: prod, provider: publicnode, label: publicnode-sui-mainnet-grpc,      connection-type: GRPC,      url: sui-grpc.publicnode.com:443,          priority: 10, min-request-interval-ms: 200 }
@@ -141,7 +141,7 @@ sw:
       # ==========================================================
       # Testnet (*: dev / test2 等非生产环境共用)
       # ==========================================================
-      - { chain: ETH,      network: sepolia, environment: "*", provider: alchemy,    label: alchemy-eth-sepolia-ws,           url: "wss://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY:}",  priority: 5,  min-request-interval-ms: 50,  enabled: "${ALCHEMY_ENABLED:false}" }
+      - { chain: ETH,      network: sepolia, environment: "*", provider: alchemy,    label: alchemy-eth-sepolia-ws,           url: wss://eth-sepolia.g.alchemy.com/v2/YOUR_ALCHEMY_KEY,     priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: ETH,      network: sepolia, environment: "*", provider: publicnode, label: publicnode-eth-sepolia-ws,        url: wss://ethereum-sepolia-rpc.publicnode.com,                 priority: 10, min-request-interval-ms: 100 }
       - { chain: ETH,      network: sepolia, environment: "*", provider: drpc,       label: drpc-eth-sepolia-ws,              url: wss://sepolia.drpc.org,                                    priority: 20, min-request-interval-ms: 200 }
       - { chain: ETH,      network: sepolia, environment: "*", provider: publicnode, label: publicnode-eth-sepolia-http,      url: https://ethereum-sepolia-rpc.publicnode.com,               priority: 30, min-request-interval-ms: 300 }
@@ -195,21 +195,21 @@ sw:
       - { chain: DOGE,     network: testnet,  environment: "*", provider: tatum,      label: tatum-doge-testnet,              url: https://dogecoin-testnet.gateway.tatum.io,                 priority: 10, min-request-interval-ms: 1000 }
       - { chain: BCH,      network: testnet,  environment: "*", provider: tatum,      label: tatum-bch-testnet,               url: https://bitcoin-cash-testnet.gateway.tatum.io,             priority: 10, min-request-interval-ms: 1000 }
 
-      - { chain: SOLANA,   network: devnet,   environment: "*", provider: helius,     label: helius-solana-devnet-ws,         url: "wss://devnet.helius-rpc.com/?api-key=${HELIUS_API_KEY:}", priority: 5,  min-request-interval-ms: 50,  enabled: "${HELIUS_ENABLED:false}" }
+      - { chain: SOLANA,   network: devnet,   environment: "*", provider: helius,     label: helius-solana-devnet-ws,         url: "wss://devnet.helius-rpc.com/?api-key=YOUR_HELIUS_KEY",  priority: 5,  min-request-interval-ms: 50,  enabled: false }
       - { chain: SOLANA,   network: devnet,   environment: "*", provider: official,   label: solana-devnet-public,            url: https://api.devnet.solana.com,                             priority: 10, min-request-interval-ms: 300 }
       - { chain: SOLANA,   network: devnet,   environment: "*", provider: drpc,       label: drpc-solana-devnet-ws,           url: wss://solana-devnet.drpc.org,                              priority: 20, min-request-interval-ms: 300 }
 
-      - { chain: TON,      network: testnet,  environment: "*", provider: toncenter,  label: toncenter-testnet,               purpose: rpc,     connection-type: HTTP_JSON, url: https://testnet.toncenter.com/api/v2, priority: 10, min-request-interval-ms: 100, auth-type: API_KEY_OPTIONAL, auth-header-name: X-API-Key, api-key: "${TONCENTER_TESTNET_API_KEY:}" }
-      - { chain: TON,      network: testnet,  environment: "*", provider: tonapi,     label: tonapi-testnet,                  purpose: indexer, connection-type: HTTP_JSON, url: https://testnet.tonapi.io,            priority: 20, min-request-interval-ms: 1050, auth-type: BEARER, auth-header-name: Authorization, api-key: "${TONAPI_TESTNET_API_KEY:}" }
+      - { chain: TON,      network: testnet,  environment: "*", provider: toncenter,  label: toncenter-testnet,               purpose: rpc,     connection-type: HTTP_JSON, url: https://testnet.toncenter.com/api/v2, priority: 10, min-request-interval-ms: 100, auth-type: API_KEY_OPTIONAL, auth-header-name: X-API-Key, api-key: "" }
+      - { chain: TON,      network: testnet,  environment: "*", provider: tonapi,     label: tonapi-testnet,                  purpose: indexer, connection-type: HTTP_JSON, url: https://testnet.tonapi.io,            priority: 20, min-request-interval-ms: 1050, auth-type: BEARER, auth-header-name: Authorization, api-key: "" }
 
       - { chain: APTOS,    network: testnet,  environment: "*", provider: aptoslabs,  label: aptos-testnet-official,          connection-type: HTTP_REST, url: https://fullnode.testnet.aptoslabs.com/v1, priority: 10, min-request-interval-ms: 250 }
       - { chain: SUI,      network: testnet,  environment: "*", provider: official,   label: sui-testnet-official,            purpose: rpc,    connection-type: GRPC,      url: fullnode.testnet.sui.io:443,          priority: 10, min-request-interval-ms: 350 }
       - { chain: SUI,      network: testnet,  environment: "*", provider: official,   label: sui-testnet-faucet,              purpose: faucet, connection-type: HTTP_REST, url: https://faucet.testnet.sui.io/v2/gas, priority: 10, min-request-interval-ms: 1000 }
 
-      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-fullnode,          purpose: rpc,      connection-type: GRPC,          url: grpc.nile.trongrid.io:50051,     priority: 10, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_NILE_API_KEY:}" }
-      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-solidity,          purpose: solidity, connection-type: GRPC,          url: grpc.nile.trongrid.io:50061,     priority: 20, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_NILE_API_KEY:}" }
-      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-event,             purpose: event,    connection-type: HTTP_JSON,     url: https://nile.trongrid.io,        priority: 30, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_NILE_API_KEY:}" }
-      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-jsonrpc,           purpose: jsonrpc,  connection-type: HTTP_JSON_RPC, url: https://nile.trongrid.io/jsonrpc/, priority: 40, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "${TRONGRID_NILE_API_KEY:}" }
+      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-fullnode,          purpose: rpc,      connection-type: GRPC,          url: grpc.nile.trongrid.io:50051,     priority: 10, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
+      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-solidity,          purpose: solidity, connection-type: GRPC,          url: grpc.nile.trongrid.io:50061,     priority: 20, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
+      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-event,             purpose: event,    connection-type: HTTP_JSON,     url: https://nile.trongrid.io,        priority: 30, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
+      - { chain: TRON,     network: nile,     environment: "*", provider: trongrid,   label: trongrid-nile-jsonrpc,           purpose: jsonrpc,  connection-type: HTTP_JSON_RPC, url: https://nile.trongrid.io/jsonrpc/, priority: 40, min-request-interval-ms: 250, auth-type: API_KEY_OPTIONAL, auth-header-name: TRON-PRO-API-KEY, api-key: "" }
 
       - { chain: XRP,      network: testnet,  environment: "*", provider: xrpl,       label: xrpl-testnet-official,           url: https://s.altnet.rippletest.net:51234/,                 priority: 10, min-request-interval-ms: 250 }
       - { chain: XRP,      network: testnet,  environment: "*", provider: drpc,       label: drpc-xrp-testnet,                url: https://ripple-testnet.drpc.org,                        priority: 20, min-request-interval-ms: 500 }

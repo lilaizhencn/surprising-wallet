@@ -22,7 +22,7 @@ spring:
     import:
       - classpath:chain-rpc.yaml
       - optional:file:./chain-rpc.yaml
-      - optional:file:${SW_CHAIN_RPC_CONFIG:}
+      - optional:file:./config/chain-rpc.yaml
   lifecycle:
     # 为任务池、数据库、PostgreSQL / PGMQ 和 HTTP 服务的有序关闭预留时间。
     timeout-per-shutdown-phase: 60s
