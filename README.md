@@ -31,7 +31,7 @@ Icons are loaded from each project's official website favicon. Every icon and ne
 <td><a href="https://bitcoin.org/"><img src="https://www.google.com/s2/favicons?domain=bitcoin.org&amp;sz=32" alt="BTC" width="20" height="20"></a> Bitcoin</td>
 <td>Bitcoin (<code>BTC</code>)</td>
 <td><code>BTC</code></td>
-<td>Not issued</td>
+<td>Discontinued (Omni)</td>
 <td>Not issued</td>
 </tr>
 <tr>
@@ -153,7 +153,7 @@ Icons are loaded from each project's official website favicon. Every icon and ne
 <td>USD Coin (<code>USDC</code>)</td>
 <td>Gasless (spot transfer)</td>
 <td>Not issued</td>
-<td>Native (Spot quote)</td>
+<td>Canonical (via HyperEVM / Arbitrum bridge)</td>
 </tr>
 <tr>
 <td><strong>TRON</strong></td>
