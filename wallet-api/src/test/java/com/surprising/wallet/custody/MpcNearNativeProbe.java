@@ -99,7 +99,7 @@ public final class MpcNearNativeProbe {
     }
     private static BigInteger tokenBalance(NearRpcClient rpc,String contract,String owner,ObjectMapper json){return new BigInteger(rpc.viewFunctionJson(contract,"ft_balance_of",json.writeValueAsBytes(Map.of("account_id",owner))).asText());}
     private static void fixtureCall(Path fixturePath,JsonNode fixture,String... arguments)throws Exception {
-        var command=new ArrayList<String>(List.of("node",Path.of("resources/infra/mpc-signer/tests/near_fixture.cjs").toRealPath().toString(),fixturePath.toString()));command.addAll(Arrays.asList(arguments));
+        var command=new ArrayList<String>(List.of("node",Path.of("mpc-signer/tests/near_fixture.cjs").toRealPath().toString(),fixturePath.toString()));command.addAll(Arrays.asList(arguments));
         var log=Files.createTempFile("surprising-wallet-mpc-near-admin-",".log");var builder=new ProcessBuilder(command);builder.environment().put("NODE_PATH",fixture.path("nodeModules").asText());
         var process=builder.redirectErrorStream(true).redirectOutput(log.toFile()).start();if(!process.waitFor(45,java.util.concurrent.TimeUnit.SECONDS)){process.destroyForcibly();throw new AssertionError("NEAR fixture action timed out; see "+log);}require(process.exitValue()==0,"NEAR fixture action failed; see "+log);
     }

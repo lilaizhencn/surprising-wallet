@@ -76,7 +76,7 @@ def main():
     require(url.startswith("jdbc:postgresql://127.0.0.1:5432/"),"startup requires the existing local PG18")
     database=url.rsplit("/",1)[1]
     require(psql(database,"show server_version_num;").startswith("18"),"startup PostgreSQL must be18")
-    root=pathlib.Path(__file__).resolve().parents[4]
+    root=pathlib.Path(__file__).resolve().parents[2]
     inspect_jar(jar)
     psql(database,source=root/"resources/docs/db/surprising-wallet-init-pgsql.sql")
     safe_endpoint=fixture["endpoint"].replace("'","''")

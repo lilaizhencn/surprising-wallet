@@ -13,4 +13,4 @@ trap 'local_pg_drop "$SEEDLESS_DATABASE" >/dev/null 2>&1 || true' EXIT
 export SW_TEST_CUSTODY_DB_URL="$(local_pg_jdbc_url "$SEEDLESS_DATABASE")"
 export SW_TEST_CUSTODY_DB_USERNAME="$REGTEST_PG_USER"
 export SW_TEST_CUSTODY_DB_PASSWORD="$REGTEST_PG_PASSWORD"
-python3 "$SEEDLESS_ROOT/resources/infra/mpc-signer/tests/seedless_startup_test.py" "$MPC_SIGNER_BIN" "$MPC_WALLET_JAR" "$MPC_NEAR_TEST_FIXTURE"
+python3 "$SEEDLESS_ROOT/mpc-signer/tests/seedless_startup_test.py" "$MPC_SIGNER_BIN" "$MPC_WALLET_JAR" "$MPC_NEAR_TEST_FIXTURE"

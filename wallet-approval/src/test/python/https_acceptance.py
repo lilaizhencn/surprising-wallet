@@ -20,7 +20,7 @@ import uuid
 import zipfile
 
 root = pathlib.Path(sys.argv[1]).resolve()
-sys.path.insert(0, str(root / "resources/infra/mpc-signer/tests"))
+sys.path.insert(0, str(root / "mpc-signer/tests"))
 from node_test import openssl, issue_certificate, Cluster, rejected, verify_signature
 from utxo_acceptance import Core
 

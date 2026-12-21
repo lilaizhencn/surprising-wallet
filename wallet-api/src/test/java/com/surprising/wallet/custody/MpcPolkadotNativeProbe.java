@@ -88,7 +88,7 @@ public final class MpcPolkadotNativeProbe {
         for(int attempt=0;attempt<45;attempt++){var proof=rpc.proof(u,hash);if(proof.path("found").asBoolean(false))return proof;Thread.sleep(1000);}throw new AssertionError("DOT component original wire did not finalize");
     }
     private static JsonNode call(Path path,JsonNode fixture,String... arguments)throws Exception {
-        var command=new ArrayList<String>(List.of("node",Path.of("resources/infra/mpc-signer/tests/polkadot_fixture.cjs").toRealPath().toString(),path.toString()));command.addAll(Arrays.asList(arguments));var output=Files.createTempFile("surprising-wallet-mpc-dot-public-",".json");var log=Files.createTempFile("surprising-wallet-mpc-dot-fixture-",".log");
+        var command=new ArrayList<String>(List.of("node",Path.of("mpc-signer/tests/polkadot_fixture.cjs").toRealPath().toString(),path.toString()));command.addAll(Arrays.asList(arguments));var output=Files.createTempFile("surprising-wallet-mpc-dot-public-",".json");var log=Files.createTempFile("surprising-wallet-mpc-dot-fixture-",".log");
         var builder=new ProcessBuilder(command);builder.environment().put("NODE_PATH",fixture.path("nodeModules").asText());var process=builder.redirectOutput(output.toFile()).redirectError(log.toFile()).start();if(!process.waitFor(55,java.util.concurrent.TimeUnit.SECONDS)){process.destroyForcibly();throw new IllegalStateException("DOT isolated fixture timed out; see "+log);}
         if(process.exitValue()!=0)throw new IllegalStateException("DOT isolated fixture failed: "+Files.readString(log));return JSON.readTree(Files.readAllBytes(output));
     }

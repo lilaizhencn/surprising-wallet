@@ -274,7 +274,7 @@ flowchart LR
 | `wallet-approval` | Separate process, identity, and database role for withdrawal review and signing proofs. |
 | `common` | Shared chain and asset contracts, MPC transport and signing DTOs, and cross-module infrastructure. |
 | `chain-sdks` | Bitcoin-like, TRON, RPC, UTXO, BIP32, Ed25519, and Protobuf SDK components. |
-| `resources/infra/mpc-signer` | Independent native signing service. Each holder keeps its own encrypted share. Monero uses its native multisig protocol. |
+| `mpc-signer` | Independent native signing service. Each holder keeps its own encrypted share. Monero uses its native multisig protocol. |
 
 Java dependencies are `wallet-api → common, chain-sdks` and `wallet-approval → common, chain-sdks`. The API calls the native holders and the approval service over mTLS. Inside `wallet-api`, controllers and jobs handle request boundaries and scheduling. Services own workflows. Each SQL repository is responsible for one table. See [architecture](resources/docs/zh/architecture.md).
 
@@ -306,7 +306,7 @@ Set the database, custody master key, platform administrator, MPC transport, COR
 
 `wallet-api` runs the API and chain jobs. `wallet-approval` is a second process; see [wallet-approval/README.md](wallet-approval/README.md). Run three native holders separately, each with its own storage, encryption key, and mTLS identity.
 
-Configure `SW_MPC_CA_FILE`, `SW_MPC_CLIENT_CERTIFICATE_FILE`, `SW_MPC_CLIENT_PRIVATE_KEY_FILE`, and `SW_MPC_NODE_{1,2,3}_ID` / `_URL`. The transport private key authenticates the API. Signing shares stay on the holders. Missing MPC configuration fails startup. Holder setup is in [native service operations](resources/infra/mpc-signer/OPERATIONS.md).
+Configure `SW_MPC_CA_FILE`, `SW_MPC_CLIENT_CERTIFICATE_FILE`, `SW_MPC_CLIENT_PRIVATE_KEY_FILE`, and `SW_MPC_NODE_{1,2,3}_ID` / `_URL`. The transport private key authenticates the API. Signing shares stay on the holders. Missing MPC configuration fails startup. Holder setup is in [native service operations](mpc-signer/OPERATIONS.md).
 
 Leave `SW_WALLET_DEV_FAUCET_ENABLED=false` unless the development faucet funding configuration is complete.
 
@@ -345,7 +345,7 @@ Longer guides are under `resources/docs/zh`. [resources/docs/README_CN.md](resou
 | Database baseline and upgrades | [database.md](resources/docs/zh/database.md) |
 | Custody API | [custody-v1.yaml](resources/docs/openapi/custody-v1.yaml) |
 | Operations and monitoring | [operations-monitoring.md](resources/docs/zh/operations-monitoring.md) |
-| Native signer operations | [OPERATIONS.md](resources/infra/mpc-signer/OPERATIONS.md) |
+| Native signer operations | [OPERATIONS.md](mpc-signer/OPERATIONS.md) |
 | Frontend | [surprising-wallet-web](https://github.com/lilaizhencn/surprising-wallet-web) |
 
 ## Contributing

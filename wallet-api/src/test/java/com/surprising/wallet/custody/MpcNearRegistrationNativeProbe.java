@@ -246,7 +246,7 @@ public final class MpcNearRegistrationNativeProbe {
         return new BigInteger(realRpc.viewFunctionJson(fixture.path(symbol).asText(),"ft_balance_of",json.writeValueAsBytes(json.createObjectNode().put("account_id",owner))).asText());
     }
     private void fixtureCall(String command,String...args)throws Exception {
-        var argv=new ArrayList<String>(List.of("node",projectRoot().resolve("resources/infra/mpc-signer/tests/near_fixture.cjs").toString(),fixturePath.toString(),command));argv.addAll(List.of(args));
+        var argv=new ArrayList<String>(List.of("node",projectRoot().resolve("mpc-signer/tests/near_fixture.cjs").toString(),fixturePath.toString(),command));argv.addAll(List.of(args));
         var output=Files.createTempFile("surprising-wallet-mpc-near-storage-admin-",".json");var builder=new ProcessBuilder(argv);
         builder.environment().put("NODE_PATH",fixture.path("nodeModules").asText());
         var process=builder.redirectErrorStream(true).redirectOutput(output.toFile()).start();
@@ -259,7 +259,7 @@ public final class MpcNearRegistrationNativeProbe {
         assertTrue(Files.isRegularFile(root.resolve(name)),"native quorum driver did not acknowledge "+name);
         var ack=json.readTree(Files.readString(root.resolve(name)));var actual=new ArrayList<Integer>();for(var item:ack.path("pair"))actual.add(item.asInt());assertEquals(pair,actual);assertFalse(pair.contains(ack.path("absent").asInt()));
     }
-    private static Path projectRoot(){var p=Path.of("").toAbsolutePath();while(p!=null && !Files.isDirectory(p.resolve("resources/infra/mpc-signer")))p=p.getParent();return Objects.requireNonNull(p);}
+    private static Path projectRoot(){var p=Path.of("").toAbsolutePath();while(p!=null && !Files.isDirectory(p.resolve("mpc-signer")))p=p.getParent();return Objects.requireNonNull(p);}
     private static String recipient(){try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(UUID.randomUUID().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(Exception e){throw new IllegalStateException(e);}}
     private static void assertAmount(String value,BigDecimal actual){assertEquals(0,new BigDecimal(value).compareTo(actual));}
 }

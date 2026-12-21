@@ -179,7 +179,7 @@ wallet-api/job/
 
 ## 独立 MPC 签名节点（开发分支）
 
-- `resources/infra/mpc-signer` 为独立原生签名节点工程，包含底层 2-of-3 协议、加密文件存储和 mTLS HTTPS JSON 节点入口；当前已接入全部 28 条链的签名入口，不进入现有自动部署。当前代码最终 28/28 个链组本地链/测试网验收已通过，HyperCore 原一笔 1 USDC 转账已按原文重播、确认并结算；各链实测范围见 `resources/infra/mpc-signer/README.md`。
+- `mpc-signer` 为独立原生签名节点工程，包含底层 2-of-3 协议、加密文件存储和 mTLS HTTPS JSON 节点入口；当前已接入全部 28 条链的签名入口，不进入现有自动部署。当前代码最终 28/28 个链组本地链/测试网验收已通过，HyperCore 原一笔 1 USDC 转账已按原文重播、确认并结算；各链实测范围见 `mpc-signer/README.md`。
 - cb-mpc 固定版本与 patched OpenSSL 配套构建，只调用公共高层 API；每个节点只能保存本方份额，不向 Java 钱包或其他节点返回份额，不重建完整私钥。
 - `common.signing.MpcClient` 为共享单节点传输客户端，校验 TLS 1.3、CA、主机名、SPKI、返回请求身份与签名。`MpcSigningService` 编排持久化请求；地址与普通 EVM 业务入口已接入。节点 BUSY 是受理前拒绝，Java 先收集所有结果、再按 SPKI 顺序申请节点，遇 BUSY 或不可达不占用更高身份节点；仍需收取可达节点上的已完成结果。调用异常不能作为未签名或解冻资金的依据。
 - `WalletMpc{Key,KeyEpoch,SignRequest,SignAttempt}Repository` 分别只访问 `wallet_mpc_key`、`wallet_mpc_key_epoch`、`wallet_mpc_sign_request`、`wallet_mpc_sign_attempt`。钱包只持有公钥、不可变交易意图、节点状态及绑定身份的加密结果，不持有份额。签名预约必须加入调用方资金/nonce/UTXO 事务，提交后才可调用节点；结果落库后才能使用。未知请求只允许保留原交易意图并记录操作者和原因后重放。
@@ -370,7 +370,7 @@ XMR 多输入审核已补充原输入集合的规范比较：官方 Monero 0.18.
 
 原材料缺失的两类实际中断也已验证：构造回复返回但本机审核未落盘，以及钱包已签名但 RPC 回复和 cosigned 材料未落盘。两类均保持原请求/原尝试 INDETERMINATE，不伪造恢复结果，不重新签名或广播。后者不能自动重建已经丢失的签名材料；保持冻结并核对/恢复原材料，禁止以重签、恢复旧随机数缓存或手工退款代替原交易核对。完整验收初始受控 9 XMR，真实外付 3 XMR，实际费用 0.0054252 XMR，三个独立钱包余额均为 5.9945748 XMR；原观察接口负责重启后的钱包打开与事实读取，测试不提取私有存储中的口令或密钥。
 
-run-monero-flow.sh 现在分别在现有本机 PG18 的三个隔离测试库中运行充值/重组、正式出款/补款和原签名材料恢复/未知保留，结束删除自身测试库及临时链/钱包进程。原材料缺失后的运维核对、备份与恢复说明见 `resources/infra/mpc-signer/OPERATIONS.md`；本机冷恢复及 Linux 发布包验证已通过，当前 28 链最终验收已通过，尚未部署生产。
+run-monero-flow.sh 现在分别在现有本机 PG18 的三个隔离测试库中运行充值/重组、正式出款/补款和原签名材料恢复/未知保留，结束删除自身测试库及临时链/钱包进程。原材料缺失后的运维核对、备份与恢复说明见 `mpc-signer/OPERATIONS.md`；本机冷恢复及 Linux 发布包验证已通过，当前 28 链最终验收已通过，尚未部署生产。
 
 
 ## EIP-7702 原批次领取凭据
@@ -413,7 +413,7 @@ run-monero-flow.sh 现在分别在现有本机 PG18 的三个隔离测试库中�
 
 ## 独立 MPC 签名架构
 
-- Maven 模块为 chain-sdks、common、wallet-api、独立 wallet-approval；wallet-api 承载钱包业务，wallet-approval 使用独立进程、身份与数据库角色。签名节点使用 resources/infra/mpc-signer 的 C++ 可执行程序，三名持有者分别保存自己的加密份额；XMR 使用已批准的 Monero 原生 2-of-3 协议。
+- Maven 模块为 chain-sdks、common、wallet-api、独立 wallet-approval；wallet-api 承载钱包业务，wallet-approval 使用独立进程、身份与数据库角色。签名节点使用 mpc-signer 的 C++ 可执行程序，三名持有者分别保存自己的加密份额；XMR 使用已批准的 Monero 原生 2-of-3 协议。
 - Java 不保留 walletSeed、BIP32 私有根、本地钱包私钥签名、全局默认热钱包或旧签名模式。mTLS 客户端私钥仅用于传输身份，不是钱包签名密钥。
 - 所有客户、Gas 和中继地址经明确租户的 CustodyAddressService/MpcSigningService 发布，原公钥、key、租户和地址不可变；地址校验与公开编码不依赖私钥服务。
 - UTXO 只保留 wallet_mpc_sign → wallet_sign_done 的签名队列阶段；其余提现、事件、RBF 队列继续使用既有 PGMQ 事务和 read_ct 栅栏。原意图、原文、未知状态和资金约束不得因模块清理改变。

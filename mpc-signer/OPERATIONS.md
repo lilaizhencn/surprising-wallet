@@ -40,7 +40,7 @@ KMS 轮换 KEK 时可用新版本重新包裹原 DEK，不可直接更换 DEK �
 
 ```bash
 MPC_BUILD_DIR=/absolute/path/to/native-build \
-  bash resources/infra/mpc-signer/package-release.sh /absolute/path/new-native-release.tar.gz
+  bash mpc-signer/package-release.sh /absolute/path/new-native-release.tar.gz
 ```
 
 脚本重新构建节点目标，经 CMake 安装明确列出的二进制、配置样例、运行说明与 unit，再生成文件 SHA256 清单和平台/架构/依赖版本记录。输出仅包含公开程序与样例，不读取节点实际配置、份额、TLS 私钥或存储密钥。发布包必须在目标 Linux 架构构建；macOS 构建产物只能用于对应平台验收。清单记录工作区是否有未提交改动，不代表已经通过全链验收。

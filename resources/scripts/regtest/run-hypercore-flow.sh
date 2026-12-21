@@ -67,5 +67,5 @@ suite=ET.parse(root/'wallet-api/target/surefire-reports/TEST-com.surprising.wall
 assert int(suite.get('tests','0'))==10 and all(int(suite.get(k,'0'))==0 for k in ('failures','errors','skipped'))
 classpath=next(p.get('value') for p in suite.findall('./properties/property') if p.get('name')=='java.class.path')
 env=os.environ.copy();env['MPC_WALLET_TEST_CLASSPATH']=classpath
-raise SystemExit(subprocess.run([env.get('MPC_HYPERCORE_PYTHON','python3'),str(root/'resources/infra/mpc-signer/tests/hypercore_funded_test.py'),env['MPC_SIGNER_BIN'],env['MPC_HYPERCORE_ACCEPTANCE_ROOT'],env['MPC_HYPERCORE_RECIPIENT']],cwd=root,env=env).returncode)
+raise SystemExit(subprocess.run([env.get('MPC_HYPERCORE_PYTHON','python3'),str(root/'mpc-signer/tests/hypercore_funded_test.py'),env['MPC_SIGNER_BIN'],env['MPC_HYPERCORE_ACCEPTANCE_ROOT'],env['MPC_HYPERCORE_RECIPIENT']],cwd=root,env=env).returncode)
 VERIFY

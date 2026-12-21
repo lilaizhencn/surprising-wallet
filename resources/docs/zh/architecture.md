@@ -18,7 +18,7 @@
 | `wallet-api/config`、`bootstrap/ApiComponents` | MVC、数据源、运行时和唯一 API 应用组件 |
 | `common/rpc` | 统一链 RPC 传输层（`ChainRpcTransport`、`ChainRpcRegistry`、`JsonRpcWebSocketPool`）与共用配置文件 `chain-rpc.yaml`，负责 WS/HTTP 自动路由、多平台故障切换与失败冷却 |
 | `common/queue` | PGMQ 扩展表适配；不查询钱包业务表 |
-| `resources/infra/mpc-signer` | 原生三方协议、mTLS、独立持有者记录和 XMR 桥接 |
+| `mpc-signer` | 原生三方协议、mTLS、独立持有者记录和 XMR 桥接 |
 
 Controller 不直接依赖仓储；Job 不执行资金或链流程。Service 使用构造器注入，通过单表 Repository 组合跨表用例，不写 SQL。事务由应用服务编排。
 
@@ -87,9 +87,9 @@ EIP-7702 提现中继交易的签名 key 与实际付款权威 key 可以不同�
 
 ## 部署与验证状态
 
-Java 服务单元为 `surprising-wallet.service`，原生三名持有者分别部署。回滚程序版本必须保留最新数据库、份额和原请求/结果，不能用回退资金或随机材料快照替代版本回滚。备份、隔离恢复与未知处理见 [MPC 运行说明](../../infra/mpc-signer/OPERATIONS.md)。
+Java 服务单元为 `surprising-wallet.service`，原生三名持有者分别部署。回滚程序版本必须保留最新数据库、份额和原请求/结果，不能用回退资金或随机材料快照替代版本回滚。备份、隔离恢复与未知处理见 [MPC 运行说明](../../../mpc-signer/OPERATIONS.md)。
 
-各链实际验收、原始公开证明摘要及命令集中记录在 [MPC 服务说明](../../infra/mpc-signer/README.md)。EIP-7702、NEAR 自动注册、XMR 和 cb-mpc 刷新已有各自实际通过记录；这些记录不能外推为当前整批改动完成。
+各链实际验收、原始公开证明摘要及命令集中记录在 [MPC 服务说明](../../../mpc-signer/README.md)。EIP-7702、NEAR 自动注册、XMR 和 cb-mpc 刷新已有各自实际通过记录；这些记录不能外推为当前整批改动完成。
 
 此前独立 MPC 版本已完成全部 28 条链的最终验收；公开结果见原生服务运行说明。当前分支新增独立审批能力，不能沿用此前验证结果作为本轮审批闭环或上线完成的依据。
 

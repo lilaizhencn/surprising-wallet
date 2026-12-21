@@ -77,7 +77,7 @@ mvn -pl wallet-api -am test -DskipTests
 
 只有 wallet-api 产出可执行 Java JAR，负责 API 与分类业务调度。三个独立原生持有者运行 cb-mpc；XMR 使用 Monero 原生多方协议。Java 只处理公钥、固定摘要和返回结果，不配置钱包 Seed 或本地钱包私钥。
 
-API 必须配置 `SW_MPC_CA_FILE`、`SW_MPC_CLIENT_CERTIFICATE_FILE`、`SW_MPC_CLIENT_PRIVATE_KEY_FILE`，以及三组 `SW_MPC_NODE_{1,2,3}_ID` / `_URL`。ID 为节点证书的 SHA256 SPKI，URL 为 HTTPS origin。传输私钥用于 mTLS 身份认证；每个持有者的签名份额与存储加密密钥分别保管。完整节点配置与恢复边界见[独立签名节点运行说明](../../infra/mpc-signer/OPERATIONS.md)。
+API 必须配置 `SW_MPC_CA_FILE`、`SW_MPC_CLIENT_CERTIFICATE_FILE`、`SW_MPC_CLIENT_PRIVATE_KEY_FILE`，以及三组 `SW_MPC_NODE_{1,2,3}_ID` / `_URL`。ID 为节点证书的 SHA256 SPKI，URL 为 HTTPS origin。传输私钥用于 mTLS 身份认证；每个持有者的签名份额与存储加密密钥分别保管。完整节点配置与恢复边界见[独立签名节点运行说明](../../../mpc-signer/OPERATIONS.md)。
 
 ```bash
 mvn -pl wallet-api -am clean package
@@ -198,7 +198,7 @@ resources/scripts/regtest/all-chain-regtest.sh matrix
 - `test-xmr` 会启动 XMR regtest wallet-rpc，创建真实子地址，充值并扫描入账，广播项目内提现，验证扫描幂等，并确认归集流程。
 - `test-evm` 会在 Hardhat fork 中模拟 EVM 原生币/ERC20 充值、提现、归集和确认流程。
 - `test-live` 默认验证外部 testnet/devnet 连通性，不能替代 MPC 实际花费验收。
-- MPC 的正式业务、EIP-7702、NEAR 自动注册、XMR、份额刷新和完整 JAR 无 Seed 启动入口见[原生服务验收清单](../../infra/mpc-signer/README.md)。必须分别核对实际节点签名、广播、入账与恢复证明；本机冷备份恢复已通过，Linux 发布产物验证也已通过，当前分支最终 28/28 链组矩阵已通过，验收范围为本地链/测试网。
+- MPC 的正式业务、EIP-7702、NEAR 自动注册、XMR、份额刷新和完整 JAR 无 Seed 启动入口见[原生服务验收清单](../../../mpc-signer/README.md)。必须分别核对实际节点签名、广播、入账与恢复证明；本机冷备份恢复已通过，Linux 发布产物验证也已通过，当前分支最终 28/28 链组矩阵已通过，验收范围为本地链/测试网。
 
 ## 9. 运行 DB-only 测试
 

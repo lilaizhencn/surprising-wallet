@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MPC_JAVA_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+MPC_JAVA_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 mvn -q -f "$MPC_JAVA_ROOT/pom.xml" -pl common -am test
 
 # Use the reactor's actual classpath. Resolving the snapshot SDK separately can
@@ -34,6 +34,6 @@ if not classpath:
     raise SystemExit('Actual Java reactor test classpath was not found')
 env = os.environ.copy()
 env['MPC_JAVA_TEST_CLASSPATH'] = classpath
-result = subprocess.run(['bash', str(root / 'resources/infra/mpc-signer/build-and-test.sh')], env=env)
+result = subprocess.run(['bash', str(root / 'mpc-signer/build-and-test.sh')], env=env)
 raise SystemExit(result.returncode)
 VERIFY

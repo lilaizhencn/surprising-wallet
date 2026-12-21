@@ -234,7 +234,7 @@ public final class MpcCardanoBusinessNativeProbe {
         throw new AssertionError("Cardano isolated funding did not appear");
     }
     private static JsonNode admin(Path descriptor,String... arguments)throws Exception {
-        var command=new ArrayList<>(List.of("node",Path.of("resources/infra/mpc-signer/tests/cardano_fixture.cjs").toRealPath().toString(),descriptor.toString())); command.addAll(Arrays.asList(arguments));
+        var command=new ArrayList<>(List.of("node",Path.of("mpc-signer/tests/cardano_fixture.cjs").toRealPath().toString(),descriptor.toString())); command.addAll(Arrays.asList(arguments));
         Path output=Files.createTempFile("surprising-wallet-mpc-cardano-business-public-",".json"),log=Files.createTempFile("surprising-wallet-mpc-cardano-business-admin-",".log");
         var process=new ProcessBuilder(command).redirectOutput(output.toFile()).redirectError(log.toFile()).start();
         if(!process.waitFor(55,java.util.concurrent.TimeUnit.SECONDS)){process.destroyForcibly();throw new IllegalStateException("Cardano isolated funding timed out: "+log);}

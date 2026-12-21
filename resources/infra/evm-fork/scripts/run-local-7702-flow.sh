@@ -3,7 +3,7 @@ set -euo pipefail
 WALLET_7702_ROOT=$(git rev-parse --show-toplevel)
 if [[ "${1:-}" != --mpc-quorum ]]; then
   : "${MPC_SIGNER_BIN:?set MPC_SIGNER_BIN to the built native wallet-mpc-signer}"
-  exec python3 "$WALLET_7702_ROOT/resources/infra/mpc-signer/tests/evm7702_business_test.py" \
+  exec python3 "$WALLET_7702_ROOT/mpc-signer/tests/evm7702_business_test.py" \
     "$MPC_SIGNER_BIN" bash "$WALLET_7702_ROOT/resources/infra/evm-fork/scripts/run-local-7702-flow.sh" --mpc-quorum
 fi
 : "${SW_TEST_MPC_DIRECTORY:?run the quorum fixture through evm7702_business_test.py}"

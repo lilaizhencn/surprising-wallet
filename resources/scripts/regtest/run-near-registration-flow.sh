@@ -30,6 +30,6 @@ classpath = next(prop.get("value") for prop in suite.findall("./properties/prope
 assert (root / "wallet-api/target/test-classes/com/surprising/wallet/custody/MpcNearRegistrationNativeProbe.class").is_file()
 env = os.environ.copy()
 env["MPC_WALLET_TEST_CLASSPATH"] = classpath
-result = subprocess.run(["python3", str(root / "resources/infra/mpc-signer/tests/near_registration_test.py"), sys.argv[2]], cwd=root, env=env)
+result = subprocess.run(["python3", str(root / "mpc-signer/tests/near_registration_test.py"), sys.argv[2]], cwd=root, env=env)
 raise SystemExit(result.returncode)
 VERIFY

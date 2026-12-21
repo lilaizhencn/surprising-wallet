@@ -40,13 +40,13 @@ Java API 通过 `SW_MPC_CA_FILE`、`SW_MPC_CLIENT_CERTIFICATE_FILE`、`SW_MPC_CL
 需要 Git、CMake、C++17 编译器、Python 3、curl、make 和 Perl。可用下面的脚本在仓库外下载、校验并构建固定依赖，再执行原生测试。OpenSSL 采用上游要求的固定源包与曲线符号补丁，保留独立节点通信所需的 TLS；不替换系统 OpenSSL，不启动数据库。
 
 ```bash
-bash resources/infra/mpc-signer/build-and-test.sh
+bash mpc-signer/build-and-test.sh
 ```
 
 `MPC_BUILD_DIR` 默认为 `/tmp/surprising-wallet-mpc-build`，`MPC_BUILD_JOBS` 默认为 4。`MPC_CMAKE`、`MPC_CTEST` 可指定工具路径。已有匹配依赖时可设置 `CBMPC_SOURCE_DIR`、`CBMPC_OPENSSL_ROOT`，或直接运行：
 
 ```bash
-cmake -S resources/infra/mpc-signer -B /tmp/surprising-wallet-mpc-build \
+cmake -S mpc-signer -B /tmp/surprising-wallet-mpc-build \
   -DCBMPC_SOURCE_DIR=/path/to/pinned/cb-mpc \
   -DCBMPC_OPENSSL_ROOT=/path/to/patched/openssl
 cmake --build /tmp/surprising-wallet-mpc-build --parallel 4
@@ -64,7 +64,7 @@ ctest --test-dir /tmp/surprising-wallet-mpc-build --output-on-failure
 完整的 Java ↔ 原生三节点验证入口如下。它先编译并测试 common/SDK，从实际 Maven 测试报告取得 reactor classpath，再强制执行 Java 联调探针；此验证仍不代表钱包业务或全链验收完成。
 
 ```bash
-bash resources/infra/mpc-signer/test-java-client.sh
+bash mpc-signer/test-java-client.sh
 ```
 
 钱包持久化及真实三节点的业务与组件联调入口如下，需要已安装的 Anvil。它只在本机 PostgreSQL 18 中创建并清理 `surprising_wallet_test_mpc_*` 临时库，先运行持久化、仓储边界、公钥地址与 EVM 编码测试，再强制运行钱包 Service 探针。覆盖 secp256k1 与 Ed25519 的全部双节点组合、DKG 持久化、公钥复用、重复预约、已有节点结果对账、应用对象重建后的密文读取与独立验签；另用真实网络中断验证未知状态不回退、记录操作者和原因后换另一组节点重放相同原文。联合公钥编码覆盖 27 条 cb-mpc 目标链，BTC/LTC 为 P2WPKH、DOGE/BCH 为 P2PKH，TON 仅传入公钥。
@@ -74,7 +74,7 @@ EVM 探针使用真实 legacy、2930 与 1559 转账载荷，经持久化签名�
 同一真实三节点探针调用正式 `CustodyAddressService`，覆盖 27 条非 XMR 链的建钥和地址发布、13 条 EVM 链公钥复用、Gas 发布审计失败时整体回滚，以及节点不可用时的持久 DKG 会话恢复。一般数据库用例只替换 DKG 传输，其余编排和仓储保持实际实现；这些替身用例不能证明 MPC 密码学或链交易验收。
 
 ```bash
-bash resources/infra/mpc-signer/test-wallet-service.sh
+bash mpc-signer/test-wallet-service.sh
 ```
 
 ## 全链接入清单

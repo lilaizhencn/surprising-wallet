@@ -213,7 +213,7 @@ public final class MpcCardanoNativeProbe {
         return total;
     }
     private static JsonNode fixture(Path descriptor, String... arguments) throws Exception {
-        var command = new ArrayList<>(List.of("node", Path.of("resources/infra/mpc-signer/tests/cardano_fixture.cjs").toRealPath().toString(), descriptor.toString()));
+        var command = new ArrayList<>(List.of("node", Path.of("mpc-signer/tests/cardano_fixture.cjs").toRealPath().toString(), descriptor.toString()));
         command.addAll(Arrays.asList(arguments));
         var output = Files.createTempFile("surprising-wallet-mpc-cardano-public-", ".json");
         var log = Files.createTempFile("surprising-wallet-mpc-cardano-admin-", ".log");

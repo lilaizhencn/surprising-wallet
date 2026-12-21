@@ -472,7 +472,7 @@ def main():
             if wallet_classpath:
                 probe = subprocess.run(["java", "-cp", wallet_classpath,
                         "com.surprising.wallet.custody.MpcSigningNativeProbe", str(cluster.root)],
-                        cwd=pathlib.Path(__file__).resolve().parents[4],
+                        cwd=pathlib.Path(__file__).resolve().parents[2],
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         timeout=600 if descriptor.get("tonRpcUrl") or descriptor.get("suiCoinFixture") or descriptor.get("nearFixture") or descriptor.get("dotFixture") or descriptor.get("cardanoFixture") else 150)
                 require(probe.returncode == 0, "Wallet service probe failed: " + probe.stderr.decode(errors="replace")[-12000:])

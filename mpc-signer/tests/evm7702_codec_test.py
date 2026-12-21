@@ -16,7 +16,7 @@ def main():
     os.umask(0o077)
     classpath = os.environ.get('MPC_WALLET_TEST_CLASSPATH')
     require(classpath, 'set MPC_WALLET_TEST_CLASSPATH from the fresh successful wallet Maven verification')
-    repository = pathlib.Path(__file__).resolve().parents[4]
+    repository = pathlib.Path(__file__).resolve().parents[2]
     evm_root = repository / 'resources/infra/evm-fork'
     hardhat = evm_root / 'node_modules/.bin/hardhat'
     require(hardhat.is_file(), 'install the pinned evm-fork npm dependencies before running this acceptance')

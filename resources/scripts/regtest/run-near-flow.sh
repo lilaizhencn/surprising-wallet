@@ -7,4 +7,4 @@ NEAR_FLOW_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 : "${MPC_NEAR_TEST_RPC_URL:?Set the isolated loopback NEAR RPC URL}"
 : "${MPC_NEAR_TEST_FIXTURE:?Set the protected local NEAR/USDT/USDC fixture descriptor}"
 export MPC_NEAR_TEST_RPC_URL MPC_NEAR_TEST_FIXTURE
-exec bash "$NEAR_FLOW_ROOT/resources/infra/mpc-signer/test-wallet-service.sh" "$@"
+exec bash "$NEAR_FLOW_ROOT/mpc-signer/test-wallet-service.sh" "$@"

@@ -133,7 +133,7 @@ public final class MpcNearBusinessNativeProbe {
     private static BigInteger nativeBalance(NearRpcClient rpc,String owner){return rpc.accountExists(owner)?rpc.accountBalanceYocto(owner):BigInteger.ZERO;}
     private static BigInteger balance(NearRpcClient rpc,String symbol,JsonNode fixture,String owner,ObjectMapper json){return symbol.equals("NEAR")?nativeBalance(rpc,owner):new BigInteger(rpc.viewFunctionJson(fixture.path(symbol).asText(),"ft_balance_of",json.writeValueAsBytes(Map.of("account_id",owner))).asText());}
     private static JsonNode fixtureCall(Path path,JsonNode fixture,String... arguments)throws Exception {
-        var command=new ArrayList<String>(List.of("node",Path.of("resources/infra/mpc-signer/tests/near_fixture.cjs").toRealPath().toString(),path.toString()));command.addAll(Arrays.asList(arguments));
+        var command=new ArrayList<String>(List.of("node",Path.of("mpc-signer/tests/near_fixture.cjs").toRealPath().toString(),path.toString()));command.addAll(Arrays.asList(arguments));
         var log=Files.createTempFile("surprising-wallet-mpc-near-business-admin-",".log");var builder=new ProcessBuilder(command);builder.environment().put("NODE_PATH",fixture.path("nodeModules").asText());var process=builder.redirectErrorStream(true).redirectOutput(log.toFile()).start();
         if(!process.waitFor(45,java.util.concurrent.TimeUnit.SECONDS)){process.destroyForcibly();throw new AssertionError("NEAR fixture action timed out; see "+log);}require(process.exitValue()==0,"NEAR fixture action failed; see "+log);return new ObjectMapper().readTree(Files.readAllBytes(log));
     }

@@ -38,11 +38,11 @@ PYCP
 )
   export MPC_WALLET_TEST_CLASSPATH
 fi
-python3 resources/infra/mpc-signer/tests/monero_wallet_deposit_test.py "$MPC_SIGNER_BIN" "$MPC_MONERO_BIN_DIR"
+python3 mpc-signer/tests/monero_wallet_deposit_test.py "$MPC_SIGNER_BIN" "$MPC_MONERO_BIN_DIR"
 local_pg_create "$XMR_FLOW_BUSINESS_DB"
 export SW_TEST_CUSTODY_DB_URL="$(local_pg_jdbc_url "$XMR_FLOW_BUSINESS_DB")"
-python3 resources/infra/mpc-signer/tests/monero_wallet_business_test.py "$MPC_SIGNER_BIN" "$MPC_MONERO_BIN_DIR"
+python3 mpc-signer/tests/monero_wallet_business_test.py "$MPC_SIGNER_BIN" "$MPC_MONERO_BIN_DIR"
 local_pg_create "$XMR_FLOW_RECOVERY_DB"
 export SW_TEST_CUSTODY_DB_URL="$(local_pg_jdbc_url "$XMR_FLOW_RECOVERY_DB")"
-python3 resources/infra/mpc-signer/tests/monero_wallet_recovery_test.py "$MPC_SIGNER_BIN" "$MPC_MONERO_BIN_DIR"
+python3 mpc-signer/tests/monero_wallet_recovery_test.py "$MPC_SIGNER_BIN" "$MPC_MONERO_BIN_DIR"
 printf 'XMR native deposit/reorg, formal outgoing/Gas and original SIGN material recovery passed; missing original signed material remains unknown.\n'

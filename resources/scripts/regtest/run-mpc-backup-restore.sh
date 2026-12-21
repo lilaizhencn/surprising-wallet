@@ -28,5 +28,5 @@ suite=ET.parse(report).getroot()
 assert int(suite.get('tests','0'))==10 and all(int(suite.get(k,'0'))==0 for k in ['failures','errors','skipped'])
 classpath=next(p.get('value') for p in suite.findall('./properties/property') if p.get('name')=='java.class.path')
 env=os.environ.copy();env['MPC_WALLET_TEST_CLASSPATH']=classpath
-raise SystemExit(subprocess.run(['python3',str(root/'resources/infra/mpc-signer/tests/backup_restore_test.py'),env['MPC_RELEASE_ARCHIVE'],env['MPC_MONERO_BIN_DIR']],cwd=root,env=env).returncode)
+raise SystemExit(subprocess.run(['python3',str(root/'mpc-signer/tests/backup_restore_test.py'),env['MPC_RELEASE_ARCHIVE'],env['MPC_MONERO_BIN_DIR']],cwd=root,env=env).returncode)
 VERIFY
