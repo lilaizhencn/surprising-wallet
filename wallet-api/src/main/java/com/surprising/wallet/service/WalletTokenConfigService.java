@@ -3,16 +3,12 @@ package com.surprising.wallet.service;
 import com.surprising.wallet.chain.model.TokenConfiguration;
 import com.surprising.wallet.chain.model.ChainAsset;
 import com.surprising.wallet.common.chain.AccountChainProfile;
-import com.surprising.wallet.common.chain.ChainRpcNode;
-import tools.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.ArrayList;
@@ -20,13 +16,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Map;
-import java.util.Locale;
 
-import org.web3j.utils.Numeric;
-import org.web3j.abi.FunctionReturnDecoder;
-import org.web3j.abi.TypeReference;
-import org.web3j.abi.datatypes.Utf8String;
-import org.web3j.abi.datatypes.generated.Bytes32;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +44,7 @@ public class WalletTokenConfigService {
     private final ObjectMapper mapper;
     private final String environment;
     private final WalletRpcClient rpcClient;
+    private final WalletTokenOnChainInspector onChainInspector;
     private final TransactionTemplate transactions;
 
     public WalletTokenConfigService(WalletRuntimeConfigService runtimeConfig,
@@ -75,7 +66,25 @@ public class WalletTokenConfigService {
         this.mapper = mapper;
         this.environment = normalizeLower(environment);
         this.rpcClient = rpcClient;
+        this.onChainInspector = new WalletTokenOnChainInspector(chainRpcRegistry, rpcClient, mapper);
         this.transactions = new TransactionTemplate(manager);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public TokenInspectView inspectToken(CustodyPrincipal actor, TokenInspectCommand command) {
+        requirePlatformAdmin(actor);
+        if (command == null) {
+            throw new IllegalArgumentException("inspect body is required");
+        }
+        String chain = upper(command.chain());
+        String network = lower(command.network());
+        String contractAddress = command.contractAddress() == null ? "" : command.contractAddress().trim();
+        required(chain, "chain");
+        required(network, "network");
+        required(contractAddress, "contractAddress");
+        AccountChainProfile profile = chainProfileRepository.findByChainAndNetwork(chain, network)
+                .orElseThrow(() -> new IllegalArgumentException("chain and network profile not found"));
+        return onChainInspector.inspect(profile, contractAddress);
     }
 
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
@@ -263,9 +272,7 @@ public class WalletTokenConfigService {
             if (!Boolean.TRUE.equals(profile.getEnabled())) {
                 throw new IllegalStateException("enable the matching chain network before enabling this token");
             }
-            if ((profile.getFamily() != null && profile.getFamily().toUpperCase(Locale.ROOT).contains("EVM"))) {
-                validateEvmTokenContract(value, profile);
-            }
+            onChainInspector.verifyEnabledToken(profile, value.symbol(), value.decimals(), value.contractAddress());
         }
         return profile;
     }
@@ -273,82 +280,6 @@ public class WalletTokenConfigService {
     private AccountChainProfile requireTokenChainProfile(TokenValues value) {
         return chainProfileRepository.findByChainAndNetwork(value.chain(), value.network())
                 .orElseThrow(() -> new IllegalArgumentException("token must reference an existing chain and network"));
-    }
-
-    private void validateEvmTokenContract(TokenValues value, AccountChainProfile profile) {
-        String address = value.contractAddress();
-        if (!address.matches("(?i)^0x[0-9a-f]{40}$")
-                || address.matches("(?i)^0x0{40}$")) {
-            throw new IllegalArgumentException("EVM contractAddress must be a non-zero 20-byte hex address");
-        }
-        ChainRpcNode rpc = requireTokenValidationRpc(value.chain(), value.network());
-        if (profile.getChainId() != null) {
-            BigInteger observedChainId = quantity(rpcClient.jsonRpc(rpc, "eth_chainId", List.of()), "chain id");
-            if (!observedChainId.equals(BigInteger.valueOf(profile.getChainId()))) {
-                throw new IllegalStateException("token validation RPC chain id does not match chain profile");
-            }
-        }
-        String code = textResult(rpcClient.jsonRpc(rpc, "eth_getCode", List.of(address, "latest")), "contract code");
-        if (!code.matches("(?i)^0x[0-9a-f]+$") || code.matches("(?i)^0x0*$")) {
-            throw new IllegalArgumentException("contractAddress has no deployed bytecode on the configured network");
-        }
-        int onChainDecimals = quantity(rpcClient.jsonRpc(rpc, "eth_call", List.of(Map.of("to", address, "data", "0x313ce567"), "latest")),
-                "token decimals").intValueExact();
-        if (onChainDecimals != value.decimals()) {
-            throw new IllegalArgumentException("configured decimals do not match the token contract");
-        }
-        String onChainSymbol = abiString(textResult(rpcClient.jsonRpc(rpc, "eth_call", List.of(Map.of("to", address, "data", "0x95d89b41"), "latest")),
-                "token symbol"));
-        if (!value.symbol().equalsIgnoreCase(onChainSymbol)) {
-            throw new IllegalArgumentException("configured symbol does not match the token contract");
-        }
-    }
-
-    private ChainRpcNode requireTokenValidationRpc(String chain, String network) {
-        return chainRpcRegistry.findTokenValidationNode(chain, network)
-                .orElseThrow(() -> new IllegalStateException(
-                        "an enabled JSON-RPC node is required to validate an EVM token"));
-    }
-
-    private static BigInteger quantity(JsonNode result, String field) {
-        String value = textResult(result, field);
-        if (!value.matches("(?i)^0x[0-9a-f]+$")) {
-            throw new IllegalStateException(field + " returned an invalid EVM quantity");
-        }
-        return new BigInteger(Numeric.cleanHexPrefix(value), 16);
-    }
-
-    private static String textResult(JsonNode result, String field) {
-        if (!result.isTextual() || result.asText().isBlank()) {
-            throw new IllegalStateException(field + " returned an empty result");
-        }
-        return result.asText();
-    }
-
-    private static String abiString(String encoded) {
-        if (!encoded.matches("(?i)^0x[0-9a-f]*$")) {
-            throw new IllegalStateException("token symbol returned invalid ABI data");
-        }
-        String symbol;
-        try {
-            if (Numeric.cleanHexPrefix(encoded).length() == 64) {
-                byte[] bytes = ((Bytes32) FunctionReturnDecoder.decode(encoded,
-                        org.web3j.abi.Utils.convert(List.of(new TypeReference<Bytes32>() { }))).getFirst()).getValue();
-                int length = bytes.length;
-                while (length > 0 && bytes[length - 1] == 0) length--;
-                symbol = new String(bytes, 0, length, StandardCharsets.UTF_8).trim();
-            } else {
-                var decoded = FunctionReturnDecoder.decode(encoded,
-                        org.web3j.abi.Utils.convert(List.of(new TypeReference<Utf8String>() { })));
-                symbol = ((Utf8String) decoded.getFirst()).getValue().trim();
-            }
-        } catch (RuntimeException error) {
-            throw new IllegalStateException("token symbol returned invalid ABI data", error);
-        }
-        if (symbol.isEmpty()) {
-            throw new IllegalStateException("token symbol returned an empty value");
-        }
-        return symbol;
     }
 
     private static void validateTokenAmount(BigDecimal amount, String field, int decimals) {
@@ -420,6 +351,15 @@ public class WalletTokenConfigService {
         return Map.of("chain", value.chain(), "network", value.network(),
                 "symbol", value.symbol(), "enabled", value.enabled());
     }
+
+    public record TokenInspectCommand(String chain, String network, String contractAddress) {}
+
+    public record TokenInspectView(String chain, String network, String family,
+                                   String contractAddress, String contractAddressBase58,
+                                   String contractAddressHex, String standard,
+                                   String onChainSymbol, String suggestedSymbol,
+                                   String name, Integer decimals,
+                                   boolean verifiedOnChain, String detail) {}
 
     public record TokenCommand(String chain, String network, String symbol, String standard,
                                String contractAddress, String contractAddressBase58,

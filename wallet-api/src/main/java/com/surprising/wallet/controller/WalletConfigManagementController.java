@@ -148,6 +148,16 @@ public class WalletConfigManagementController {
     }
 
     /**
+     * 按链上合约地址预查 Token 元数据（symbol / name / decimals / standard 等）。
+     */
+    @PostMapping("/tokens/inspect")
+    public WalletTokenConfigService.TokenInspectView inspectToken(
+            @RequestBody WalletTokenConfigService.TokenInspectCommand body,
+            HttpServletRequest request) {
+        return tokens.inspectToken(principal(request), body);
+    }
+
+    /**
      * 创建 token 配置。
      */
     @PostMapping("/tokens")

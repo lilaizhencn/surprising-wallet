@@ -23,10 +23,12 @@ import java.util.concurrent.TimeUnit;
 class WalletRpcClient {
     private final HttpClient httpClient;
     private final ChainRpcNodeService rpcNodes;
+    private final ObjectMapper objectMapper;
 
     WalletRpcClient(ObjectMapper objectMapper, ChainRpcNodeService rpcNodes) {
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         this.rpcNodes = rpcNodes;
+        this.objectMapper = objectMapper;
     }
 
     ProbeResult probe(ChainRpcNode node) {
@@ -68,7 +70,7 @@ class WalletRpcClient {
         }
     }
 
-    JsonNode jsonRpc(ChainRpcNode node, String method, List<?> params) {
+    JsonNode jsonRpc(ChainRpcNode node, String method, Object params) {
         try {
             JsonNode payload = rpcNodes.withProviderLimit(node,
                     () -> rpcNodes.transport().callJsonRpcOnNode(node, method, params));
@@ -86,6 +88,22 @@ class WalletRpcClient {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException("token contract validation failed: " + safeError(e), e);
+        }
+    }
+
+    JsonNode restJson(ChainRpcNode node, String method, String path, Object body) {
+        try {
+            String jsonBody = body == null ? null : objectMapper.writeValueAsString(body);
+            HttpResponse<String> response = rpcNodes.withProviderLimit(node,
+                    () -> rpcNodes.transport().sendRest(node, method, path, jsonBody));
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("token inspection HTTP " + response.statusCode());
+            }
+            return objectMapper.readTree(response.body());
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("token inspection failed: " + safeError(e), e);
         }
     }
 
