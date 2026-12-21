@@ -446,6 +446,16 @@ def main():
                 descriptor["xrpRpcUrl"] = os.environ["MPC_XRP_TEST_RPC_URL"]
             if wallet_classpath:
                 evm, evm_log, descriptor["evmRpcUrl"] = start_evm(cluster.root)
+            if java_classpath:
+                descriptor["signingCases"] = {}
+                for algorithm in ("ECDSA_SECP256K1", "ED25519", "SCHNORR_BIP340"):
+                    key = str(uuid.uuid4())
+                    cases = []
+                    for pair in ([0, 1], [0, 2], [1, 2]):
+                        message = os.urandom(73 if algorithm == "ED25519" else 32).hex()
+                        request = cluster.descriptor(algorithm, key, "SIGN", pair, message)
+                        cases.append({"request": request, "proof": cluster.signing_authorization(request)})
+                    descriptor["signingCases"][algorithm] = cases
             if java_classpath or wallet_classpath:
                 (cluster.root / "java-probe.json").write_text(json.dumps(descriptor))
             if java_classpath:

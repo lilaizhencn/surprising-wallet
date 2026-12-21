@@ -49,6 +49,8 @@ MPC_BUILD_DIR=/absolute/path/to/native-build \
 
 `config/node.example.json` 只列默认 cb-mpc 权限，所有 `REPLACE_WITH_*` 必须替换。样例默认监听 loopback；跨主机部署须选择受保护的内网监听地址，确认服务器证书 SAN、固定三个 peers 的原顺序、原 SPKI 和可达端口。只给指定租户授权；REFRESH 及 Monero 操作应按需显式增加。XMR 的 `monero` 配置按上一节补充，并单独部署同主机的官方私有钱包进程；本 unit 不启动数据库、Monero daemon 或 wallet-rpc。
 
+**三名持有者必须一起切换。** [cb-mpc v0.3.0](https://github.com/coinbase/cb-mpc/blob/v0.3.0/UPGRADING.md) 使用 cb-DKLs 执行 ECDSA 签名，三种算法的门限建钥和份额刷新协议也有变化。禁止与旧版混跑这些会话。先暂停新请求，核清在途会话及未知结果，再统一更换三台节点。核对三份发布清单中的 cbMpcRevision 和 opensslVersion，验证原公钥、epoch 和各两方组合后再开放流量。回滚也要整组进行，保留最新持久状态。
+
 激活前先核对包的校验和与配置，再在隔离环境完成健康、原密钥读取及原请求恢复验证。升级只替换公开程序和 unit，保持当前数据及所有秘密；回滚目标必须认识当前 epoch/fence。当前分支的打包和恢复入口用于验收，不会自动激活生产主机。
 
 XMR 每个持有者另运行自己的官方 `monero-wallet-rpc` 和本机 daemon 连接。节点 `monero` 配置包含 `network`、`walletRpcUrl`、`walletCredentialFile`、`daemonRpcUrl`，需要 daemon 认证时增加 `daemonCredentialFile`。当前原生适配器只接受 `http://127.0.0.1:端口` RPC，不把私有钱包 RPC 暴露给 Java 或其他持有者。认证 JSON 为含 `username` / `password` 的当前用户普通文件，权限 0600；私有钱包认证必须开启，`allowInsecureTestRpc` 仅用于 regtest。钱包口令由原生节点产生并保存在加密存储，运维不应提取它来绕过签名服务。

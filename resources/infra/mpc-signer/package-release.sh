@@ -24,15 +24,15 @@ for line in (build/'CMakeCache.txt').read_text().splitlines():
     if match: cache[match[1]]=match[2]
 def git(*args):
     return subprocess.check_output(['git','-C',str(source),*args],text=True).strip()
-pinned='0b716706f998633912ee2be9b9bf8909aed66088'
+pinned='08420400664f55b9f66ff98166db7fd9a4ebf015'
 actual=subprocess.check_output(['git','-C',cache['CBMPC_SOURCE_DIR'],'rev-parse','HEAD'],text=True).strip()
 if actual!=pinned: raise SystemExit('cb-mpc build dependency revision differs')
 version=(pathlib.Path(cache['CBMPC_OPENSSL_ROOT'])/'include/openssl/opensslv.h').read_text()
-if not re.search(r'#\s*define\s+OPENSSL_VERSION_STR\s+"3\.6\.4"',version):
-    raise SystemExit('patched OpenSSL3.6.4 is required')
+if not re.search(r'#\s*define\s+OPENSSL_VERSION_STR\s+"4\.0\.3"',version):
+    raise SystemExit('patched OpenSSL 4.0.3 is required')
 files={str(p.relative_to(stage)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(stage.rglob('*')) if p.is_file()}
 manifest={'formatVersion':1,'sourceGitRevision':git('rev-parse','HEAD'),'sourceWorktreeDirty':bool(git('status','--porcelain')),
-          'platform':platform.system(),'architecture':platform.machine(),'cbMpcRevision':pinned,'opensslVersion':'3.6.4',
+          'platform':platform.system(),'architecture':platform.machine(),'cbMpcRevision':pinned,'opensslVersion':'4.0.3',
           'opensslCryptoArchiveSha256':hashlib.sha256((pathlib.Path(cache['CBMPC_OPENSSL_ROOT'])/'lib/libcrypto.a').read_bytes()).hexdigest(),
           'files':files,'containsPrivateMaterial':False,
           'scope':'Build artifact manifest; acceptance and production activation are separate gates.'}

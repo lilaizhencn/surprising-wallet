@@ -130,7 +130,8 @@ buf_t sign(const KeyShare& key, const std::vector<std::string>& online_parties, 
   buf_t result;
   switch (key.algorithm) {
     case Algorithm::EcdsaSecp256k1:
-      checked(ecdsa_mp::sign_ac(execution, key.blob, ac, message, 0, result));
+      checked(ecdsa_mp::sign_ac_using_protocol(execution, key.blob, ac, message, 0,
+                                               ecdsa_mp::signing_protocol::cb_dkls, result));
       break;
     case Algorithm::Ed25519:
       checked(eddsa_mp::sign_ac(execution, key.blob, ac, message, 0, result));

@@ -33,7 +33,7 @@ Java API 通过 `SW_MPC_CA_FILE`、`SW_MPC_CLIENT_CERTIFICATE_FILE`、`SW_MPC_CL
 
 `MpcEvmTransactionCodec` 在 Java 中只做 unsigned RLP、Keccak、外部签名验签、low-S 规范化和 recovery ID / 签名交易组装，不接受私钥。普通 EVM 入口采用 reserve/sign/commit 三阶段；7702 批次与其余链交易的实际业务验收范围见后文。
 
-依赖固定为 cb-mpc `0b716706f998633912ee2be9b9bf8909aed66088`。必须使用该版本要求的 patched OpenSSL 3.6.4，不允许静默替换为系统 libcrypto。
+依赖固定为 [cb-mpc v0.3.0](https://github.com/coinbase/cb-mpc/releases/tag/v0.3.0)（提交 `08420400664f55b9f66ff98166db7fd9a4ebf015`）。ECDSA 使用 cb-DKLs，secp256k1 源码随 cb-mpc 提供。必须使用该版本要求的 patched OpenSSL 4.0.3，不允许静默替换为系统 libcrypto。
 
 ## 本机底层验证
 

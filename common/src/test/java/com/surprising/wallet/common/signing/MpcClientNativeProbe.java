@@ -1,12 +1,11 @@
 package com.surprising.wallet.common.signing;
 
+import com.surprising.wallet.common.approval.SigningAuthorization.Proof;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,30 +31,26 @@ public final class MpcClientNativeProbe {
             }
             var parties = clients.stream().map(client -> client.node().partyId()).toList();
             var results = new ArrayList<Map<String, String>>();
-            var random = new SecureRandom();
             for (var algorithm : List.of(MpcClient.Algorithm.ECDSA_SECP256K1,
                     MpcClient.Algorithm.ED25519, MpcClient.Algorithm.SCHNORR_BIP340)) {
-                UUID key = UUID.randomUUID();
+                var cases = configuration.path("signingCases").path(algorithm.name());
+                UUID key = UUID.fromString(cases.get(0).path("request").path("keyId").asText());
                 var creation = new MpcClient.Request(UUID.randomUUID(), tenant, key, 1,
                         MpcClient.Operation.CREATE_KEY, algorithm, parties, "");
-                var generated = execute(clients, creation);
+                var generated = execute(clients, creation, null);
                 String publicKey = generated.getFirst().publicKeyHex();
                 if (generated.stream().anyMatch(result -> !publicKey.equals(result.publicKeyHex()))) {
                     throw new AssertionError("Java client observed inconsistent DKG public keys");
                 }
-                for (var pair : List.of(List.of(0, 1), List.of(0, 2), List.of(1, 2))) {
-                    var online = pair.stream().map(clients::get).toList();
-                    byte[] message = new byte[algorithm == MpcClient.Algorithm.ED25519 ? 73 : 32];
-                    random.nextBytes(message);
-                    String messageHex = HexFormat.of().formatHex(message);
-                    var signing = new MpcClient.Request(UUID.randomUUID(), tenant, key, 1,
-                            MpcClient.Operation.SIGN, algorithm,
-                            online.stream().map(client -> client.node().partyId()).toList(), messageHex);
-                    var signed = execute(online, signing);
+                for (var test : cases) {
+                    var signing = json.treeToValue(test.path("request"), MpcClient.Request.class);
+                    var proof = json.treeToValue(test.path("proof"), Proof.class);
+                    var online = signing.online().stream().map(id -> clients.get(parties.indexOf(id))).toList();
+                    var signed = execute(online, signing, proof);
                     var result = signed.getFirst();
-                    if (!result.equals(online.getFirst().submit(signing))) throw new AssertionError("Java idempotent result differs");
+                    if (!result.equals(online.getFirst().submit(signing, proof))) throw new AssertionError("Java idempotent result differs");
                     results.add(Map.of("algorithm", algorithm.name(), "publicKeyHex", publicKey,
-                            "messageHex", messageHex, "signatureHex", result.signatureHex()));
+                            "messageHex", signing.messageHex(), "signatureHex", result.signatureHex()));
                 }
             }
             var pinProbe = new MpcClient.Request(UUID.randomUUID(), tenant, UUID.randomUUID(), 1,
@@ -80,8 +75,9 @@ public final class MpcClientNativeProbe {
         }
     }
 
-    private static List<MpcClient.Result> execute(List<MpcClient> clients, MpcClient.Request request) throws Exception {
-        var submissions = clients.stream().map(client -> CompletableFuture.supplyAsync(() -> client.submit(request))).toList();
+    private static List<MpcClient.Result> execute(List<MpcClient> clients, MpcClient.Request request, Proof proof) throws Exception {
+        var submissions = clients.stream().map(client -> CompletableFuture.supplyAsync(
+                () -> proof == null ? client.submit(request) : client.submit(request, proof))).toList();
         for (var submission : submissions) submission.join();
         long deadline = System.nanoTime() + Duration.ofSeconds(25).toNanos();
         while (System.nanoTime() < deadline) {

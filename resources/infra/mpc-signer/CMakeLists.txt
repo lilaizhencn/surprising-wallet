@@ -9,7 +9,7 @@ endif()
 
 # The native dependency and its patched OpenSSL must be built together. Never
 # silently link the host's unpatched libcrypto instead.
-set(CBMPC_REVISION "0b716706f998633912ee2be9b9bf8909aed66088")
+set(CBMPC_REVISION "08420400664f55b9f66ff98166db7fd9a4ebf015")
 set(CBMPC_SOURCE_DIR "" CACHE PATH "Existing checkout of the pinned cb-mpc revision")
 set(CBMPC_OPENSSL_ROOT "" CACHE PATH "Patched OpenSSL built for this cb-mpc revision")
 if(NOT EXISTS "${CBMPC_OPENSSL_ROOT}/include/openssl/opensslv.h")
@@ -28,7 +28,7 @@ else()
   FetchContent_Declare(cbmpc_source
     GIT_REPOSITORY https://github.com/coinbase/cb-mpc.git
     GIT_TAG ${CBMPC_REVISION}
-    GIT_SUBMODULES vendors/secp256k1)
+    GIT_SUBMODULES "")
   FetchContent_GetProperties(cbmpc_source)
   if(NOT cbmpc_source_POPULATED)
     FetchContent_Populate(cbmpc_source)

@@ -6,9 +6,9 @@ MPC_BUILD_DIR=${MPC_BUILD_DIR:-/tmp/surprising-wallet-mpc-build}
 MPC_CMAKE=${MPC_CMAKE:-cmake}
 MPC_CTEST=${MPC_CTEST:-ctest}
 MPC_BUILD_JOBS=${MPC_BUILD_JOBS:-4}
-MPC_CB_REVISION=0b716706f998633912ee2be9b9bf8909aed66088
-MPC_OPENSSL_VERSION=3.6.4
-MPC_OPENSSL_SHA256=9bffaa1ad1e07b354c21bd3324ec02fa15579f45a7d0494b3e74bc449b7333ef
+MPC_CB_REVISION=08420400664f55b9f66ff98166db7fd9a4ebf015
+MPC_OPENSSL_VERSION=4.0.3
+MPC_OPENSSL_SHA256=325b5c806167c13b40b1ffeadfe0248197c00eccc4cf123ec1e28d2d2fd216d9
 
 for command in "$MPC_CMAKE" "$MPC_CTEST" git curl python3 make perl; do
   command -v "$command" >/dev/null || {
@@ -22,7 +22,7 @@ mkdir -p "$MPC_BUILD_DIR/dependencies"
 MPC_BUILD_DIR=$(cd "$MPC_BUILD_DIR" && pwd)
 
 if [[ -z "${CBMPC_SOURCE_DIR:-}" ]]; then
-  CBMPC_SOURCE_DIR="$MPC_BUILD_DIR/dependencies/cb-mpc"
+  CBMPC_SOURCE_DIR="$MPC_BUILD_DIR/dependencies/cb-mpc-$MPC_CB_REVISION"
   if [[ ! -d "$CBMPC_SOURCE_DIR/.git" ]]; then
     git init "$CBMPC_SOURCE_DIR"
     git -C "$CBMPC_SOURCE_DIR" remote add origin https://github.com/coinbase/cb-mpc.git
@@ -34,10 +34,9 @@ if [[ $(git -C "$CBMPC_SOURCE_DIR" rev-parse HEAD) != "$MPC_CB_REVISION" ]]; the
   printf 'cb-mpc checkout does not match pinned revision\n' >&2
   exit 1
 fi
-git -C "$CBMPC_SOURCE_DIR" submodule update --init --depth=1 vendors/secp256k1
 
 if [[ -z "${CBMPC_OPENSSL_ROOT:-}" ]]; then
-  CBMPC_OPENSSL_ROOT="$MPC_BUILD_DIR/dependencies/openssl-install"
+  CBMPC_OPENSSL_ROOT="$MPC_BUILD_DIR/dependencies/openssl-install-$MPC_OPENSSL_VERSION"
   if [[ ! -f "$CBMPC_OPENSSL_ROOT/lib/libcrypto.a" || ! -f "$CBMPC_OPENSSL_ROOT/lib/libssl.a" ]]; then
     MPC_OPENSSL_ARCHIVE="$MPC_BUILD_DIR/dependencies/openssl-$MPC_OPENSSL_VERSION.tar.gz"
     if [[ ! -f "$MPC_OPENSSL_ARCHIVE" ]]; then
