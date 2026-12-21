@@ -238,11 +238,11 @@ Icons are loaded from each project's official website favicon. Every icon and ne
 </tbody>
 </table>
 
-> **Stablecoin issuance legend** (on EVM networks, `Native`, `USDT0`, and `Bridged` are all standard ERC-20 tokens; the label indicates the issuance mechanism rather than the token interface):
-> - **Native**: Issued directly by Tether or Circle on that network.
+> **Stablecoin issuance legend** (on EVM networks, `Native`, `USDT0`, and `Bridged` are all standard ERC-20 tokens at the interface level, but each represents a distinct contract address and issuance mechanism):
+> - **Native**: Minted and redeemed directly by Tether (USDT) or Circle (USDC, typically with CCTP support) on that network.
 > - **USDT0**: Omnichain USDT (`USD₮0`) built on the LayerZero OFT standard and backed 1:1 by native USDT locked on Ethereum mainnet.
-> - **Bridged**: Chain-canonical or third-party bridged representation rather than direct issuer minting.
-> - **Canonical**: Protocol-native spot USDC representation on HyperCore bridged from HyperEVM / Arbitrum.
+> - **Bridged**: Wrapped representation locked on a canonical or third-party bridge (e.g., `USDC.e`, Binance-Peg USDT/USDC) rather than direct issuer minting; carries bridge/custodian risk and must be tracked separately from native contracts by exact contract address.
+> - **Canonical**: Protocol-level spot USDC on HyperCore (non-EVM, no ERC-20 contract address), unified from HyperEVM native USDC and the Arbitrum bridge.
 > - **Discontinued**: Circle has discontinued native USDC minting and redemption on that network.
 
 ## Architecture
