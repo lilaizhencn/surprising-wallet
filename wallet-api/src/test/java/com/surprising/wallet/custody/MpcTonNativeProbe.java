@@ -33,7 +33,7 @@ public final class MpcTonNativeProbe {
         var json=new ObjectMapper();var profiles=new ChainProfileRepository(jdbc);var profile=profiles.findAccountByChain("TON").orElseThrow();
         jdbc.update("update chain_rpc_node set enabled=false where chain='TON'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('TON',?,'mpc-test','mpc-ton','rpc',?,0)",profile.getNetwork(),endpoint.toString());
-        var rpc=new TonCenterClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));
+        var rpc=new TonCenterClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
         require(rpc.masterchainInfo().path("last").path("seqno").asLong()>0,"TON isolated node has no blocks");
         long sourceId=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='TON' and subject='native-customer'",Long.class,tenant);
         var source=new ChainAddressRepository(jdbc).findOwned(tenant,sourceId).orElseThrow();var key=signing.requireKey(tenant,source.getMpcKeyId());

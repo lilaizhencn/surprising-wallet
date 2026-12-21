@@ -67,7 +67,7 @@ public final class MpcNearRegistrationNativeProbe {
         assertEquals(1,jdbc.update("update chain_profile set network='localnet',enabled=true,withdraw_confirmations=1,deposit_confirmations=1,scan_batch_size=500,scan_max_blocks_per_run=500,scan_enabled=true,withdraw_enabled=true,collection_enabled=true,transfer_enabled=true where chain='NEAR' and network='testnet'"));
         var profiles=new ChainProfileRepository(jdbc);profileId=profiles.findAccountByChain("NEAR").orElseThrow().getId();
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('NEAR','localnet','near-registration-test','native-storage','rpc',?,0)",endpoint.toString());
-        realRpc=new NearRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"near-registration-test",2));rpc=spy(realRpc.forNetwork("localnet"));doReturn(rpc).when(rpc).forNetwork("localnet");
+        realRpc=new NearRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("near-registration-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));rpc=spy(realRpc.forNetwork("localnet"));doReturn(rpc).when(rpc).forNetwork("localnet");
         assertEquals("mpc-localnet-2134",realRpc.status().path("chain_id").asText());assertEquals(fixture.path("genesisHash").asText(),realRpc.status().path("genesis_hash").asText());
         mpc=new MpcNativeTestSupport(jdbc);
         try {

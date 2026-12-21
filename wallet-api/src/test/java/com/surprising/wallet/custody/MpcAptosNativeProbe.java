@@ -29,7 +29,7 @@ public final class MpcAptosNativeProbe {
         var json=new ObjectMapper();var profiles=new ChainProfileRepository(jdbc);var profile=profiles.findAccountByChain("APTOS").orElseThrow();
         jdbc.update("update chain_rpc_node set enabled=false where chain='APTOS'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url) values ('APTOS',?,'mpc-test','mpc-aptos','rpc',?),('APTOS',?,'mpc-test','mpc-faucet','faucet',?)",profile.getNetwork(),endpoint.toString(),profile.getNetwork(),faucet.toString());
-        var rpc=new AptosRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));require(rpc.chainId()==4,"Aptos probe refuses a nonlocal chain ID");
+        var rpc=new AptosRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));require(rpc.chainId()==4,"Aptos probe refuses a nonlocal chain ID");
         long sourceId=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='APTOS' and subject='native-customer'",Long.class,tenant);
         var source=new ChainAddressRepository(jdbc).findOwned(tenant,sourceId).orElseThrow();var key=signing.requireKey(tenant,source.getMpcKeyId());
         String recipient="0x"+"ab".repeat(32);rpc.fundDevnetAccount(source.getAddress(),1_000_000_000L);

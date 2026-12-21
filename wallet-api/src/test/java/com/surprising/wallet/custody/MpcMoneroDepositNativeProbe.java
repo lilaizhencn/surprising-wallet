@@ -31,7 +31,7 @@ public final class MpcMoneroDepositNativeProbe {
             var context=DepositTestSupport.context(jdbc,CustodyTestSupport.events(jdbc),json)) {
             var profiles=new ChainProfileRepository(jdbc);var owners=new ChainAddressRepository(jdbc);
             var heights=new ChainScanHeightRepository(jdbc);var blocks=new ChainScanBlockRepository(jdbc);
-            var daemon=new MoneroDaemonClient(new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2),json);
+            var daemon=new MoneroDaemonClient(com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()),json);
             var scanner=new MoneroDepositScanner(daemon,nativeKeys.signing,org.mockito.Mockito.mock(MoneroSubmissionService.class),nodes,profiles,new WalletMpcKeyEpochRepository(jdbc,json),owners,
                     heights,blocks,new DepositRecordRepository(jdbc),context.getBean(DepositService.class),nativeKeys.manager,json,
                     new WalletRuntimeConfigService(profiles,new WalletSystemConfigRepository(jdbc)));

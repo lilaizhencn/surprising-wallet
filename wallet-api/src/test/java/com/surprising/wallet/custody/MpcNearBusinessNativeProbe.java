@@ -42,7 +42,7 @@ public final class MpcNearBusinessNativeProbe {
         var profiles=new ChainProfileRepository(jdbc);
         jdbc.update("update chain_profile set network='localnet',withdraw_confirmations=1,deposit_confirmations=1,scan_batch_size=500,scan_max_blocks_per_run=500,withdraw_enabled=true,scan_enabled=true,collection_enabled=true,transfer_enabled=true where chain='NEAR' and enabled");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('NEAR','localnet','mpc-test','mpc-near-business','rpc',?,0)",endpoint.toString());
-        var realRpc=new NearRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));var rpc=spy(realRpc.forNetwork("localnet"));doReturn(rpc).when(rpc).forNetwork("localnet");
+        var realRpc=new NearRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));var rpc=spy(realRpc.forNetwork("localnet"));doReturn(rpc).when(rpc).forNetwork("localnet");
         require("mpc-localnet-2134".equals(realRpc.status().path("chain_id").asText()) && fixture.path("genesisHash").asText().equals(realRpc.status().path("genesis_hash").asText()),"NEAR business fixture genesis differs");
         var addresses=new ChainAddressRepository(jdbc);var custody=MpcSigningNativeProbe.addresses(jdbc,signing,nodes,(DataSourceTransactionManager)manager);
         UUID actor=jdbc.queryForObject("select id from custody_tenant_user where tenant_id=? limit 1",UUID.class,tenant);

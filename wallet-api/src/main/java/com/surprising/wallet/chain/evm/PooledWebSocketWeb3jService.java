@@ -1,6 +1,6 @@
 package com.surprising.wallet.chain.evm;
 
-import com.surprising.wallet.chain.rpc.JsonRpcWebSocketPool;
+import com.surprising.wallet.common.rpc.JsonRpcWebSocketPool;
 import org.web3j.protocol.Service;
 
 import java.io.ByteArrayInputStream;

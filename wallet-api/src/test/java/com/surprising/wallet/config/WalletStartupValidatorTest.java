@@ -3,6 +3,7 @@ package com.surprising.wallet.config;
 import com.surprising.wallet.chain.model.ChainAsset;
 import com.surprising.wallet.common.chain.AccountChainProfile;
 import com.surprising.wallet.common.chain.ChainRpcNode;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
 import com.surprising.wallet.common.chain.TokenDefinition;
 import com.surprising.wallet.config.WalletStartupValidator;
 import com.surprising.wallet.repository.UtxoRepository;
@@ -439,11 +440,14 @@ class WalletStartupValidatorTest {
      */
     private static WalletStartupValidator validator(ChainRepositoryFixture repository,
                                                     JdbcTemplate jdbcTemplate) throws Exception {
+        ChainRpcRegistry rpcRegistry = repository instanceof FakeRepository fake
+                ? fake.chainRpcRegistry
+                : ChainRpcRegistry.ofNodes("test2", List.of());
         WalletStartupValidator validator = new WalletStartupValidator(
                 repository.chainProfileRepository,
                 repository.chainAssetRepository,
                 repository.tokenConfigRepository,
-                repository.chainRpcNodeRepository,
+                rpcRegistry,
                 null,
                 jdbcTemplate,
                 null);
@@ -576,6 +580,7 @@ class WalletStartupValidatorTest {
          * 保存 {@code tokens}，表示测试所覆盖的链、网络、资产或代币配置。
          */
         private final List<TokenDefinition> tokens;
+        final ChainRpcRegistry chainRpcRegistry;
 
         /**
          * 验证 {@code FakeRepository} 对应的测试场景，明确输入、预期结果和异常边界。
@@ -588,17 +593,15 @@ class WalletStartupValidatorTest {
             this.profiles = profiles;
             this.nodes = nodes;
             this.tokens = tokens;
+            nodes.forEach(n -> {
+                if (n.getEnvironment() == null || n.getEnvironment().isBlank()) n.setEnvironment("*");
+                if (n.getEnabled() == null) n.setEnabled(true);
+            });
+            this.chainRpcRegistry = ChainRpcRegistry.ofNodes("test2", nodes);
             Mockito.doAnswer(invocation -> profiles.stream().filter(p -> p.getChain().equalsIgnoreCase(invocation.getArgument(0))).findFirst()).when(chainProfileRepository).findAccountByChain(ArgumentMatchers.anyString());
             Mockito.doAnswer(invocation -> {
                 return profiles;
             }).when(chainProfileRepository).listProfiles(ArgumentMatchers.eq(true));
-            Mockito.doAnswer(invocation -> {
-                String arg_chain = invocation.getArgument(0);
-                String arg_network = invocation.getArgument(1);
-                String arg_environment = invocation.getArgument(2);
-                String arg_purpose = invocation.getArgument(3);
-                return nodes.stream().filter(node -> node.getChain().equalsIgnoreCase(arg_chain)).filter(node -> node.getNetwork().equalsIgnoreCase(arg_network)).filter(node -> node.getPurpose().equalsIgnoreCase(arg_purpose)).toList();
-            }).when(chainRpcNodeRepository).listRuntimeNodes(ArgumentMatchers.<String>any(), ArgumentMatchers.<String>any(), ArgumentMatchers.<String>any(), ArgumentMatchers.<String>any());
             Mockito.doAnswer(invocation -> {
                 String arg_chain = invocation.getArgument(0);
                 return tokens.stream().filter(token -> token.getChain().equalsIgnoreCase(arg_chain)).toList();

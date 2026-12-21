@@ -105,44 +105,12 @@ public class WalletConfigManagementController {
     }
 
     /**
-     * 查询链下 RPC 节点列表。
+     * 查询链下 RPC 节点列表（只读，来源于 chain-rpc.yaml）。
      */
     @GetMapping("/chains/{id}/rpc-nodes")
     public List<WalletRpcConfigService.RpcNodeView> rpcNodes(
             @PathVariable long id, HttpServletRequest request) {
         return rpc.listRpcNodes(principal(request), id);
-    }
-
-    /**
-     * 创建链 RPC 节点。
-     */
-    @PostMapping("/chains/{id}/rpc-nodes")
-    public WalletRpcConfigService.RpcNodeView createRpcNode(
-            @PathVariable long id,
-            @RequestBody WalletRpcConfigService.RpcNodeCommand body,
-            HttpServletRequest request) {
-        return rpc.createRpcNode(principal(request), id, body, ip(request));
-    }
-
-    /**
-     * 更新 RPC 节点。
-     */
-    @PatchMapping("/chains/{id}/rpc-nodes/{nodeId}")
-    public WalletRpcConfigService.RpcNodeView updateRpcNode(
-            @PathVariable long id, @PathVariable long nodeId,
-            @RequestBody WalletRpcConfigService.RpcNodeCommand body,
-            HttpServletRequest request) {
-        return rpc.updateRpcNode(principal(request), id, nodeId, body, ip(request));
-    }
-
-    /**
-     * 删除 RPC 节点。
-     */
-    @DeleteMapping("/chains/{id}/rpc-nodes/{nodeId}")
-    public Map<String, Object> deleteRpcNode(
-            @PathVariable long id, @PathVariable long nodeId, HttpServletRequest request) {
-        rpc.deleteRpcNode(principal(request), id, nodeId, ip(request));
-        return Map.of("deleted", true, "id", nodeId);
     }
 
     /**

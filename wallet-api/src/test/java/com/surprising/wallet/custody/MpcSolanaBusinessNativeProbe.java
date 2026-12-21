@@ -40,7 +40,7 @@ public final class MpcSolanaBusinessNativeProbe {
         jdbc.update("update chain_profile set withdraw_confirmations=1,deposit_confirmations=1,withdraw_enabled=true,scan_enabled=true,collection_enabled=true,transfer_enabled=true where chain='SOLANA' and enabled");
         jdbc.update("update chain_rpc_node set enabled=false where chain='SOLANA'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url) values ('SOLANA',?,'mpc-test','mpc-agave','rpc',?)",profile.getNetwork(),endpoint.toString());
-        var realRpc=new SolanaRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));var rpc=spy(realRpc);
+        var realRpc=new SolanaRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));var rpc=spy(realRpc);
         var addresses=new ChainAddressRepository(jdbc);long sourceId=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='SOLANA' and subject='native-customer'",Long.class,tenant);
         var source=addresses.findOwned(tenant,sourceId).orElseThrow();
         var custody=MpcSigningNativeProbe.addresses(jdbc,signing,nodes,(DataSourceTransactionManager)manager);var gas=CustodyTestSupport.gas(jdbc,custody);

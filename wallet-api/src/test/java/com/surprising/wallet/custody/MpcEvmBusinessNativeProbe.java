@@ -106,7 +106,7 @@ final class MpcEvmBusinessNativeProbe {
             jdbc.update("insert into ledger_balance(tenant_id,chain,asset_symbol,account_id,available_balance,locked_balance,total_balance) values (?,'ETH','ETH',?,5,0,5)",tenant,PRINCIPAL);
             rpc(forward,json,endpoint,"anvil_setBalance",List.of(source.getAddress(),"0x56bc75e2d63100000"));
             var service=new EvmAccountTransactionService(orders,collections,transactions,profiles,new ChainAssetRepository(jdbc),
-                    new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",1),new EvmTransactionBuilder(),http,
+                    com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()),new EvmTransactionBuilder(),http,
                     context.getBean(WithdrawalSettlementService.class),submissions,recoveries,
                     context.getBean(com.surprising.wallet.service.HotWalletBroadcastFence.class));
             BigInteger before=Numeric.decodeQuantity(rpc(forward,json,endpoint,"eth_getBalance",List.of(RECIPIENT,"latest")).asText());

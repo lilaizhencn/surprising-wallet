@@ -61,7 +61,7 @@ public final class MpcTronBusinessNativeProbe {
         jdbc.update("update chain_rpc_node set enabled=false where chain='TRON'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url) values ('TRON',?,'mpc-test','mpc-full','rpc',?),('TRON',?,'mpc-test','mpc-solid','solidity',?)",
                 profile.getNetwork(),full,profile.getNetwork(),solid);
-        var rpcNodes=new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2);
+        var rpcNodes=com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper());
         var actualFactory=new TronClientFactory(profiles,rpcNodes);
         var loseReply=new AtomicBoolean();var sends=new ArrayList<String>();
         TronSubmissionService.Operation[] current={null};

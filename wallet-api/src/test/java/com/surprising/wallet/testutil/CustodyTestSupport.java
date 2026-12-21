@@ -69,8 +69,8 @@ public final class CustodyTestSupport {
 
     public static com.surprising.wallet.service.MoneroScanAnchorService moneroAnchors(JdbcTemplate jdbc) {
         return new com.surprising.wallet.service.MoneroScanAnchorService(new com.surprising.wallet.chain.monero.MoneroDaemonClient(
-                new com.surprising.wallet.service.ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2),
-                new tools.jackson.databind.ObjectMapper()),new ChainScanHeightRepository(jdbc),new ChainScanBlockRepository(jdbc));
+                com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()),
+                new tools.jackson.databind.ObjectMapper()), new ChainScanHeightRepository(jdbc), new ChainScanBlockRepository(jdbc));
     }
 
     public static com.surprising.wallet.service.CustodyGasService gas(JdbcTemplate jdbc,

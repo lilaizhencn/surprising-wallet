@@ -12,7 +12,6 @@ import com.surprising.wallet.common.signing.MpcSignCommand;
 import com.surprising.wallet.model.mpc.MpcSignRequest;
 import com.surprising.wallet.repository.CustodyTenantTableRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.ChainScanHeightRepository;
 import com.surprising.wallet.repository.ChainScanBlockRepository;
 import com.surprising.wallet.repository.WalletMpcKeyEpochRepository;
@@ -308,7 +307,7 @@ public final class MpcSigningNativeProbe {
             for (String network : jdbc.queryForList("select network from chain_profile where chain='ADA'", String.class))
                 jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('ADA',?,'mpc-test','mpc-cardano-address-anchor','rpc',?,0)", network, endpoint.toString());
             cardanoAnchors = new com.surprising.wallet.service.CardanoScanAnchorService(new com.surprising.wallet.chain.cardano.CardanoRpcClient(
-                    new ChainProfileRepository(jdbc), new com.surprising.wallet.service.ChainRpcNodeService(new ChainRpcNodeRepository(jdbc), "mpc-test", 2)),
+                    new ChainProfileRepository(jdbc), com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper())),
                     new ChainScanHeightRepository(jdbc), new ChainScanBlockRepository(jdbc));
         }
         var addresses = addresses(jdbc, signing, nodes, manager, cardanoAnchors);

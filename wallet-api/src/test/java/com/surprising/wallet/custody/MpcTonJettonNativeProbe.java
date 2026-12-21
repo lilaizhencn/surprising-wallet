@@ -37,7 +37,7 @@ public final class MpcTonJettonNativeProbe {
     public static void verify(JdbcTemplate jdbc,PlatformTransactionManager manager,MpcSigningService signing,
                               MpcNodes nodes,UUID tenant,JsonNode config) throws Exception {
         var json=new ObjectMapper();var profiles=new ChainProfileRepository(jdbc);var profile=profiles.findAccountByChain("TON").orElseThrow();
-        var rpc=new TonCenterClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));
+        var rpc=new TonCenterClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
         long id=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='TON' and subject='native-customer'",Long.class,tenant);
         var source=new ChainAddressRepository(jdbc).findOwned(tenant,id).orElseThrow();var key=signing.requireKey(tenant,source.getMpcKeyId());
         var quorum=spy(nodes);doNothing().when(quorum).close();var transaction=new TransactionTemplate(manager);

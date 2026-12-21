@@ -42,7 +42,7 @@ public final class MpcXrpBusinessNativeProbe {
         profile.setWithdrawConfirmations(1);jdbc.update("update chain_profile set withdraw_confirmations=1,withdraw_enabled=true,collection_enabled=true,transfer_enabled=true where chain='XRP' and enabled");
         jdbc.update("update chain_rpc_node set enabled=false where chain='XRP'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url) values ('XRP',?,'mpc-test','mpc-xrpld','rpc',?)",profile.getNetwork(),endpoint.toString());
-        var rpcNodes=new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2);
+        var rpcNodes=com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper());
         var realRpc=new XrpRpcClient(json,profiles,rpcNodes);var rpc=spy(realRpc);
         long sourceId=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='XRP' and subject='native-customer'",Long.class,tenant);
         var addresses=new ChainAddressRepository(jdbc);var source=addresses.findOwned(tenant,sourceId).orElseThrow();

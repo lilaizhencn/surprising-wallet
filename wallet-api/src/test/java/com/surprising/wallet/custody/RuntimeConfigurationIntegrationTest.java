@@ -1,9 +1,10 @@
 package com.surprising.wallet.custody;
 
 import com.surprising.wallet.chain.model.ChainAsset;
+import com.surprising.wallet.common.chain.ChainRpcNode;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
 import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
 import com.surprising.wallet.repository.*;
 import com.surprising.wallet.service.*;
@@ -84,33 +85,25 @@ class RuntimeConfigurationIntegrationTest {
             tokens.updateEnabled(id, false, false);
             assertTrue(tokens.findDefinition("ETH", profile.getNetwork(), "TYPED_TEST").isEmpty());
 
-            for (String purpose : List.of("all", "rpc", "scan")) {
-                jdbc.update("""
-                        insert into chain_rpc_node(chain, network, environment, node_label, purpose,
-                            connection_type, rpc_url, auth_type, priority, min_request_interval_ms, enabled)
-                        values ('ETH', ?, 'typed-runtime', ?, ?, 'HTTP_JSON_RPC',
-                            'http://example.invalid', 'NONE', ?, 50, true)
-                        """, profile.getNetwork(), "typed-" + purpose, purpose,
-                        switch (purpose) { case "all" -> 1; case "scan" -> 2; default -> 3; });
-            }
-            var rpc = new ChainRpcNodeRepository(jdbc);
-            var nodes = rpc.listRuntimeNodes("ETH", profile.getNetwork(), "TYPED-RUNTIME", "rpc");
-            assertEquals(List.of("all", "rpc"), nodes.stream().map(node -> node.getPurpose()).toList());
+            List<ChainRpcNode> configured = List.of("all", "rpc", "scan").stream()
+                    .map(purpose -> ChainRpcNode.builder()
+                            .chain("ETH").network(profile.getNetwork()).environment("typed-runtime")
+                            .nodeLabel("typed-" + purpose).purpose(purpose).connectionType("HTTP_JSON_RPC")
+                            .rpcUrl("http://example.invalid").authType("NONE")
+                            .priority(switch (purpose) { case "all" -> 1; case "scan" -> 2; default -> 3; })
+                            .minRequestIntervalMs(50).enabled(true).build())
+                    .toList();
+            var rpc = ChainRpcRegistry.ofNodes("TYPED-RUNTIME", configured);
+            var nodes = rpc.enabledNodes("ETH", profile.getNetwork(), "rpc");
+            assertEquals(List.of("all", "rpc"), nodes.stream().map(ChainRpcNode::getPurpose).toList());
             assertEquals(50, nodes.getFirst().getMinRequestIntervalMs());
             assertEquals(nodes.getFirst(), rpc.findById(nodes.getFirst().getId(), "ETH", profile.getNetwork()).orElseThrow());
             assertTrue(rpc.listByChain("ETH", profile.getNetwork()).contains(nodes.getFirst()));
-            Instant checked = Instant.parse("2026-01-01T00:00:00Z");
-            rpc.updateProbe(nodes.getFirst().getId(), checked, 17, 200, null);
-            var checkedNode = rpc.findById(nodes.getFirst().getId(), "ETH", profile.getNetwork()).orElseThrow();
-            assertEquals(checked, checkedNode.getLastCheckedAt());
-            assertEquals(17L, checkedNode.getLastLatencyMs());
-            assertEquals(200, checkedNode.getLastHttpStatus());
-            assertNotNull(checkedNode.getCreatedAt());
-            assertNotNull(checkedNode.getUpdatedAt());
             assertEquals(List.of("all", "rpc", "scan"), rpc
-                    .listRuntimeNodes("ETH", profile.getNetwork(), "typed-runtime", null).stream()
-                    .map(node -> node.getPurpose()).toList());
-            assertTrue(rpc.listRuntimeNodes("ETH", profile.getNetwork(), "other-environment", "rpc").isEmpty());
+                    .listByChain("ETH", profile.getNetwork()).stream()
+                    .map(ChainRpcNode::getPurpose).toList());
+            assertTrue(ChainRpcRegistry.ofNodes("other-environment", configured)
+                    .enabledNodes("ETH", profile.getNetwork(), "rpc").isEmpty());
         });
     }
 
@@ -151,7 +144,7 @@ class RuntimeConfigurationIntegrationTest {
             var settings = new WalletSystemConfigRepository(jdbc);
             var tokens = new TokenConfigRepository(jdbc);
             var assets = new ChainAssetRepository(jdbc);
-            var rpc = new ChainRpcNodeRepository(jdbc);
+            var rpc = ChainRpcRegistry.ofNodes("test", List.of());
             var audits = new CustodyAuditRepository(jdbc);
             var runtime = new WalletRuntimeConfigService(profiles, settings);
             String network = profiles.findAccountByChain("ETH").orElseThrow().getNetwork();

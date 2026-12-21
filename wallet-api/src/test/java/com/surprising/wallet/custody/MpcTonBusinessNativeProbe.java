@@ -39,7 +39,7 @@ public final class MpcTonBusinessNativeProbe {
         jdbc.update("update chain_profile set withdraw_confirmations=1,deposit_confirmations=1,scan_batch_size=100,withdraw_enabled=true,collection_enabled=true,scan_enabled=true,transfer_enabled=true where chain='TON' and enabled");
         // Component-only sources already made off-ledger payments; keep this business acceptance independent.
         jdbc.update("update chain_address set enabled=false where chain='TON'");
-        var realRpc=new TonCenterClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));var rpc=spy(realRpc);
+        var realRpc=new TonCenterClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));var rpc=spy(realRpc);
         var custody=MpcSigningNativeProbe.addresses(jdbc,signing,nodes,(DataSourceTransactionManager)manager);
         UUID actor=jdbc.queryForObject("select id from custody_tenant_user where tenant_id=? limit 1",UUID.class,tenant);
         var principal=new CustodyPrincipal(CustodyPrincipal.ActorType.TENANT_USER,actor,tenant,"native-mpc-probe","TENANT_ADMIN",Set.of("*"));

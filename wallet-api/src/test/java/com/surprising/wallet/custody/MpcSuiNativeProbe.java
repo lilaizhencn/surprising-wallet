@@ -31,7 +31,7 @@ public final class MpcSuiNativeProbe {
         var json=new ObjectMapper();var profiles=new ChainProfileRepository(jdbc);var profile=profiles.findAccountByChain("SUI").orElseThrow();
         jdbc.update("update chain_rpc_node set enabled=false where chain='SUI'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('SUI',?,'mpc-test','mpc-sui','rpc',?,0)",profile.getNetwork(),endpoint.toString());
-        var rpc=new SuiRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));
+        var rpc=new SuiRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
         var identity=rpc.serviceInfo();require(identity.checkpoint()>0,"Sui isolated ledger has no checkpoints");
         long id=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='SUI' and subject='native-customer'",Long.class,tenant);
         var source=new ChainAddressRepository(jdbc).findOwned(tenant,id).orElseThrow();var key=signing.requireKey(tenant,source.getMpcKeyId());

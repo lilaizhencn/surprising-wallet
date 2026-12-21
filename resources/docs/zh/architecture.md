@@ -13,9 +13,10 @@
 | `wallet-api/controller`、`filter`、`exception` | HTTP 校验、身份、响应和异常映射 |
 | `wallet-api/job/{deposit,withdraw,custody,collection,devfaucet}` | 调度、节流、防并发与异常隔离 |
 | `wallet-api/service` | 业务用例、事务与资金状态编排 |
-| `wallet-api/chain`、`coordinator`、`gateway` | 链 RPC（含 `JsonRpcWebSocketPool` 持久化多路复用 WS 长连接池与 HTTP/gRPC 故障转移）、固定交易编码、回执核验和链流程协调 |
-| `wallet-api/repository` | 一个 Repository 对应一张业务表 |
+| `wallet-api/chain`、`coordinator`、`gateway` | 链业务适配器、固定交易编码、回执核验和链流程协调（底层 HTTP/WS 协议与多平台切换由 `common/rpc` 承担） |
+| `wallet-api/repository` | 一个 Repository 对应一张业务表（RPC 节点已移出数据库，不再存在 `chain_rpc_node` 表） |
 | `wallet-api/config`、`bootstrap/ApiComponents` | MVC、数据源、运行时和唯一 API 应用组件 |
+| `common/rpc` | 统一链 RPC 传输层（`ChainRpcTransport`、`ChainRpcRegistry`、`JsonRpcWebSocketPool`）与共用配置文件 `chain-rpc.yaml`，负责 WS/HTTP 自动路由、多平台故障切换与失败冷却 |
 | `common/queue` | PGMQ 扩展表适配；不查询钱包业务表 |
 | `resources/infra/mpc-signer` | 原生三方协议、mTLS、独立持有者记录和 XMR 桥接 |
 

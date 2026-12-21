@@ -7,7 +7,6 @@ import com.surprising.wallet.common.chain.AccountChainProfile;
 import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.gateway.EvmAssetRecoveryChainGateway;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -34,8 +33,7 @@ import static org.mockito.Mockito.*;
 
 class WalletRpcAuthenticationTest {
     private final ObjectMapper mapper = new ObjectMapper();
-    private final ChainRpcNodeRepository repository = mock(ChainRpcNodeRepository.class);
-    private final ChainRpcNodeService nodes = new ChainRpcNodeService(repository, "test", 1);
+    private final ChainRpcNodeService nodes = ChainRpcNodeService.forNodes("test", List.of(), mapper);
     private final WalletRpcClient console = new WalletRpcClient(mapper, nodes);
     private final AtomicInteger authenticated = new AtomicInteger();
     private final AtomicInteger rejected = new AtomicInteger();
@@ -105,12 +103,17 @@ class WalletRpcAuthenticationTest {
     @Test void recoveryUsesAuthenticatedNodeForReceiptCanonicalBlockAndHeight() {
         expectedHeaders = Map.of("Authorization", "Bearer test-key");
         var node = node("BEARER", "HTTP_JSON_RPC", null);
-        when(repository.listRuntimeNodes("ETH", "testnet", "test", "rpc")).thenReturn(List.of(node));
+        node.setChain("ETH");
+        node.setNetwork("testnet");
+        node.setEnvironment("test");
+        node.setPurpose("rpc");
+        node.setEnabled(true);
+        var authNodes = ChainRpcNodeService.forNodes("test", List.of(node), mapper);
         var profiles = mock(ChainProfileRepository.class);
         when(profiles.findAccountByChain("ETH")).thenReturn(Optional.of(AccountChainProfile.builder()
                 .chain("ETH").network("testnet").family("evm").enabled(true).withdrawConfirmations(2).build()));
         try (var http = new EvmHttpServiceFactory()) {
-            var gateway = new EvmAssetRecoveryChainGateway(profiles, mock(TokenConfigRepository.class), nodes,
+            var gateway = new EvmAssetRecoveryChainGateway(profiles, mock(TokenConfigRepository.class), authNodes,
                     mock(EvmAccountTransactionService.class), mapper, http);
             assertTrue(gateway.confirmed("ETH", hash));
             assertEquals(3, authenticated.get());

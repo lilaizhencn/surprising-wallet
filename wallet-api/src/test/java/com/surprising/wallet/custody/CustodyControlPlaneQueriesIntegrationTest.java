@@ -343,65 +343,26 @@ class CustodyControlPlaneQueriesIntegrationTest {
     }
 
     @Test
-    void typedRpcUpdatesPreserveCredentialsAndCannotRemoveTheLastRequiredNode() throws Exception {
+    void rpcConfigViewMasksSecretsAndSupportsReadOnlyListing() throws Exception {
         var profiles = new com.surprising.wallet.repository.ChainProfileRepository(jdbc);
         var profile = profiles.findAccountByChain("ETH").orElseThrow();
-        jdbc.update("update chain_rpc_node set enabled=false where chain='ETH' and network=? and environment='test' and purpose='rpc'",
-                profile.getNetwork());
+        var registry = context.getBean(com.surprising.wallet.common.rpc.ChainRpcRegistry.class);
+        registry.replaceAll(List.of(com.surprising.wallet.common.chain.ChainRpcNode.builder()
+                .chain("ETH").network(profile.getNetwork()).environment("test")
+                .nodeLabel("typed-rpc-read").purpose("rpc").connectionType("HTTP_JSON_RPC")
+                .rpcUrl("http://127.0.0.1:1/v2/abcdefghijklmnop123456")
+                .authType("BEARER").apiKey("synthetic-only-key").priority(17).minRequestIntervalMs(0).enabled(true).build()));
         var service = context.getBean(com.surprising.wallet.service.WalletRpcConfigService.class);
-        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(service));
         var actor = CustodyTestSupport.platformAdmin();
-        var created = service.createRpcNode(actor, profile.getId(),
-                new com.surprising.wallet.service.WalletRpcConfigService.RpcNodeCommand(
-                        "test", "typed-rpc-write", "rpc", "HTTP_JSON_RPC", "http://127.0.0.1:1",
-                        "BEARER", null, "synthetic-only-key", null, null, 100, 0, true, null, null), "127.0.0.1");
-        var updated = service.updateRpcNode(actor, profile.getId(), created.id(),
-                new com.surprising.wallet.service.WalletRpcConfigService.RpcNodeCommand(
-                        null, null, null, null, null, null, null, null, null, null, 17, null, null, null, null), "127.0.0.1");
-        assertEquals(17, updated.priority());
-        assertTrue(updated.apiKeyConfigured());
-        var stored = new com.surprising.wallet.repository.ChainRpcNodeRepository(jdbc)
-                .findById(created.id(), "ETH", profile.getNetwork()).orElseThrow();
-        assertEquals("synthetic-only-key", stored.getApiKey());
+        var listed = service.listRpcNodes(actor, profile.getId());
+        assertEquals(1, listed.size());
+        var view = listed.getFirst();
+        assertEquals(17, view.priority());
+        assertTrue(view.apiKeyConfigured());
         var mapper = new com.surprising.wallet.config.custody.CustodyJacksonConfiguration().custodyObjectMapper();
-        var json = mapper.readTree(mapper.writeValueAsString(updated));
-        assertTrue(json.path("apiKeyConfigured").asBoolean());
-        assertFalse(json.has("apiKey"));
-        assertFalse(mapper.writeValueAsString(updated).contains("synthetic-only-key"));
-        assertThrows(IllegalStateException.class, () -> service.deleteRpcNode(actor, profile.getId(), created.id(), "127.0.0.1"));
-        var refusal = assertThrows(IllegalStateException.class, () -> service.updateRpcNode(actor, profile.getId(), created.id(),
-                new com.surprising.wallet.service.WalletRpcConfigService.RpcNodeCommand(
-                        null, null, null, null, null, null, null, null, null, null, null, null, false, null, null), "127.0.0.1"));
-        assertTrue(refusal.getMessage().contains("retain an enabled RPC node"));
-        assertTrue(new com.surprising.wallet.repository.ChainRpcNodeRepository(jdbc)
-                .findById(created.id(), "ETH", profile.getNetwork()).orElseThrow().getEnabled());
-    }
-
-    @Test
-    void rpcCreationRollsBackItsRowWhenConfigurationAuditFails() {
-        var profile = new com.surprising.wallet.repository.ChainProfileRepository(jdbc).findAccountByChain("ETH").orElseThrow();
-        var service = context.getBean(com.surprising.wallet.service.WalletRpcConfigService.class);
-        assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(service));
-        jdbc.execute("""
-                create function reject_config_audit_test() returns trigger language plpgsql as $$
-                begin
-                    if NEW.action='WALLET_RPC.CREATE' then raise exception 'configuration audit rejected by test'; end if;
-                    return NEW;
-                end $$
-                """);
-        jdbc.execute("create trigger reject_config_audit_test before insert on custody_audit_log for each row execute function reject_config_audit_test()");
-        try {
-            assertThrows(org.springframework.dao.DataAccessException.class,
-                    () -> service.createRpcNode(CustodyTestSupport.platformAdmin(), profile.getId(),
-                            new com.surprising.wallet.service.WalletRpcConfigService.RpcNodeCommand(
-                                    "test", "typed-rpc-reject", "rpc", "HTTP_JSON_RPC", "http://127.0.0.1:1",
-                                    "NONE", null, null, null, null, 100, 0, false, null, null), "127.0.0.1"));
-            assertEquals(0, jdbc.queryForObject("select count(*) from chain_rpc_node where node_label='typed-rpc-reject'", Integer.class));
-            assertEquals(0, jdbc.queryForObject("select count(*) from custody_audit_log where action='WALLET_RPC.CREATE'", Integer.class));
-        } finally {
-            jdbc.execute("drop trigger reject_config_audit_test on custody_audit_log");
-            jdbc.execute("drop function reject_config_audit_test()");
-        }
+        var serialized = mapper.writeValueAsString(view);
+        assertFalse(serialized.contains("synthetic-only-key"));
+        assertFalse(serialized.contains("abcdefghijklmnop123456"));
     }
 
     @Test
@@ -432,11 +393,9 @@ class CustodyControlPlaneQueriesIntegrationTest {
         });
         server.start();
         try {
-            jdbc.update("update chain_rpc_node set enabled=false where chain='ETH' and network=? and environment='test'", profile.getNetwork());
-            new com.surprising.wallet.repository.ChainRpcNodeRepository(jdbc).insert("ETH", profile.getNetwork(),
-                    "test", "owner-contract", "rpc", "HTTP_JSON_RPC",
-                    "http://127.0.0.1:" + server.getAddress().getPort(), "NONE", null, null, null, null,
-                    0, 0, true, null, null);
+            context.getBean(com.surprising.wallet.common.rpc.ChainRpcRegistry.class).replaceAll(List.of(
+                    com.surprising.wallet.service.WalletConfigTestSupport.testRpcNode(
+                            "ETH", profile.getNetwork(), "http://127.0.0.1:" + server.getAddress().getPort())));
             var service = context.getBean(com.surprising.wallet.service.WalletTokenConfigService.class);
             assertTrue(org.springframework.aop.support.AopUtils.isAopProxy(service));
             var created = service.createToken(CustodyTestSupport.platformAdmin(),
@@ -557,7 +516,7 @@ class CustodyControlPlaneQueriesIntegrationTest {
         var tokens = context.getBean(com.surprising.wallet.service.WalletTokenConfigService.class);
         for (var actor : new com.surprising.wallet.model.CustodyPrincipal[]{null, CustodyTestSupport.tenantAdmin(TENANT)}) {
             assertThrows(com.surprising.wallet.exception.CustodyForbiddenException.class, () -> chains.createChain(actor, null, "127.0.0.1"));
-            assertThrows(com.surprising.wallet.exception.CustodyForbiddenException.class, () -> rpc.createRpcNode(actor, -1, null, "127.0.0.1"));
+            assertThrows(com.surprising.wallet.exception.CustodyForbiddenException.class, () -> rpc.listRpcNodes(actor, -1));
             assertThrows(com.surprising.wallet.exception.CustodyForbiddenException.class, () -> tokens.createToken(actor, null, "127.0.0.1"));
         }
     }

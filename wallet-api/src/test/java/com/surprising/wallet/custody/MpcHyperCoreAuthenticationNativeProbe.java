@@ -36,7 +36,7 @@ public final class MpcHyperCoreAuthenticationNativeProbe {
         require("testnet".equals(profile.getNetwork()),"HyperCore auth probe cannot submit mainnet actions");
         jdbc.update("update chain_rpc_node set enabled=false where chain='HYPERCORE'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url) values ('HYPERCORE','testnet','mpc-test','official-testnet','info',?),('HYPERCORE','testnet','mpc-test','official-testnet','exchange',?)",endpoint.toString(),endpoint.toString());
-        var realApi=new HyperCoreApiClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));
+        var realApi=new HyperCoreApiClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
         long sourceId=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='HYPERCORE' and subject='native-customer'",Long.class,tenant);
         var source=new ChainAddressRepository(jdbc).findOwned(tenant,sourceId).orElseThrow();
         var role=realApi.postInfo(json.createObjectNode().put("type","userRole").put("user",source.getAddress()));

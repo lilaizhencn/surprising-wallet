@@ -23,12 +23,15 @@ public record ApprovalChainRpcProperties(List<Profile> profiles,Duration timeout
             com.surprising.wallet.common.chain.ChainType.valueOf(chain);
             role=role==null?"DEFAULT":role;parameters=parameters==null?Map.of():Map.copyOf(parameters);
             if(network==null || !network.matches("[a-zA-Z0-9_.:-]{1,128}") || !role.matches("[A-Z_]{1,32}")
-                    || networkIdentity==null || !networkIdentity.matches("[a-zA-Z0-9_.:-]{1,256}")
-                    || endpoint==null || endpoint.getHost()==null || endpoint.getUserInfo()!=null || endpoint.getRawQuery()!=null || endpoint.getFragment()!=null)
+                    || networkIdentity==null || !networkIdentity.matches("[a-zA-Z0-9_.:-]{1,256}"))
                 throw new IllegalArgumentException("invalid independent account-chain RPC domain");
-            boolean local=List.of("localhost","127.0.0.1","[::1]").contains(endpoint.getHost());
-            if(!"https".equals(endpoint.getScheme()) && !(local && "http".equals(endpoint.getScheme())))
-                throw new IllegalArgumentException("independent account-chain RPC requires HTTPS or loopback HTTP");
+            if(endpoint!=null) {
+                if(endpoint.getHost()==null || endpoint.getUserInfo()!=null || endpoint.getRawQuery()!=null || endpoint.getFragment()!=null)
+                    throw new IllegalArgumentException("invalid independent account-chain RPC domain");
+                boolean local=List.of("localhost","127.0.0.1","[::1]").contains(endpoint.getHost());
+                if(!"https".equals(endpoint.getScheme()) && !(local && "http".equals(endpoint.getScheme())))
+                    throw new IllegalArgumentException("independent account-chain RPC requires HTTPS or loopback HTTP");
+            }
         }
     }
     @Configuration @EnableConfigurationProperties(ApprovalChainRpcProperties.class) public static class Binding { }

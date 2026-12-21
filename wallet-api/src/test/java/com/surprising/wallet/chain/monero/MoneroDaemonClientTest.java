@@ -2,7 +2,6 @@ package com.surprising.wallet.chain.monero;
 
 import com.sun.net.httpserver.HttpServer;
 import com.surprising.wallet.common.chain.ChainRpcNode;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -50,10 +49,10 @@ class MoneroDaemonClientTest {
             var response=json.createObjectNode().put("jsonrpc","2.0");response.set("id",request.path("id"));response.set("result",result);
             byte[] bytes=json.writeValueAsBytes(response);exchange.sendResponseHeaders(200,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });server.start();
-        var repository=mock(ChainRpcNodeRepository.class);
-        when(repository.listRuntimeNodes("XMR","regtest","daemon-test","daemon")).thenReturn(List.of(ChainRpcNode.builder()
-                .rpcUrl("http://127.0.0.1:"+server.getAddress().getPort()).authType("DIGEST").username("daemon-user").password("daemon-secret").build()));
-        return new MoneroDaemonClient(new ChainRpcNodeService(repository,"daemon-test",1),json);
+        var daemonNode = ChainRpcNode.builder()
+                .chain("XMR").network("regtest").environment("daemon-test").purpose("daemon").enabled(true)
+                .rpcUrl("http://127.0.0.1:"+server.getAddress().getPort()).authType("DIGEST").username("daemon-user").password("daemon-secret").build();
+        return new MoneroDaemonClient(ChainRpcNodeService.forNodes("daemon-test", List.of(daemonNode), json), json);
     }
     @Test void readsActualPublicShapeThroughPathBoundMd5SessAuthentication() throws Exception {
         var client=client();var network=client.network("regtest");assertEquals("11".repeat(32),network.genesisHash());assertEquals(110,network.height());

@@ -83,7 +83,7 @@ class WalletConfigOverviewServiceTest {
         final List<AccountChainProfile> profiles = new ArrayList<>();
         final List<TokenConfiguration> tokens = new ArrayList<>();
         final List<ChainAsset> assets = new ArrayList<>();
-        final List<ChainRpcNodeRepository.Overview> nodes = new ArrayList<>();
+        final List<com.surprising.wallet.common.chain.ChainRpcNode> nodes = new ArrayList<>();
         final Map<String, Boolean> switches = new HashMap<>();
         final WalletSystemConfigRepository settings = mock(WalletSystemConfigRepository.class);
         final CustodyAuditRepository audits = mock(CustodyAuditRepository.class);
@@ -97,7 +97,9 @@ class WalletConfigOverviewServiceTest {
             profiles.add(profile(2, "testnet", false));
             for (String network : List.of("devnet", "testnet")) {
                 for (String environment : List.of("test2", "prod")) {
-                    nodes.add(new ChainRpcNodeRepository.Overview("ETH", network, environment, true));
+                    nodes.add(com.surprising.wallet.common.chain.ChainRpcNode.builder()
+                            .chain("ETH").network(network).environment(environment)
+                            .purpose("rpc").rpcUrl("https://rpc.example.invalid").enabled(true).build());
                 }
             }
             when(settings.globalSwitchValues()).thenAnswer(ignored -> Map.copyOf(switches));
@@ -112,15 +114,14 @@ class WalletConfigOverviewServiceTest {
             var profileRows = mock(ChainProfileRepository.class);
             var tokenRows = mock(TokenConfigRepository.class);
             var assetRows = mock(ChainAssetRepository.class);
-            var rpcRows = mock(ChainRpcNodeRepository.class);
+            var rpcRegistry = com.surprising.wallet.common.rpc.ChainRpcRegistry.ofNodes(environment, List.copyOf(nodes));
             var keys = mock(MpcNodes.class);
             when(profileRows.listAll()).thenAnswer(ignored -> List.copyOf(profiles));
             when(tokenRows.listAll()).thenAnswer(ignored -> List.copyOf(tokens));
             when(assetRows.listNonNativeOverview()).thenAnswer(ignored -> List.copyOf(assets));
-            when(rpcRows.listOverview()).thenAnswer(ignored -> List.copyOf(nodes));
             when(keys.parties()).thenReturn(List.of("one", "two", "three"));
             when(keys.clients()).thenReturn(List.of(mock(com.surprising.wallet.common.signing.MpcClient.class), mock(com.surprising.wallet.common.signing.MpcClient.class), mock(com.surprising.wallet.common.signing.MpcClient.class)));
-            return new WalletConfigOverviewService(settings, profileRows, tokenRows, assetRows, rpcRows, audits,
+            return new WalletConfigOverviewService(settings, profileRows, tokenRows, assetRows, rpcRegistry, audits,
                     keys, environment, new WalletRuntimeConfigService(profileRows, settings));
         }
 

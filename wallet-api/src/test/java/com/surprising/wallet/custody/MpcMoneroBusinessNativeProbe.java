@@ -54,7 +54,7 @@ public final class MpcMoneroBusinessNativeProbe {
             var submissions=new MoneroSubmissionService(orders,collections,transactions,requests,new WalletMpcKeyEpochRepository(jdbc,json),signing,nodes,profiles,addresses,
                     new ChainScanHeightRepository(jdbc),new ChainAssetRepository(jdbc),new WithdrawalSettlementService(orders,balances,
                     CustodyTestSupport.hotReservationLifecycle(jdbc)),CustodyTestSupport.gasAccounting(jdbc),json,support.manager,broadcastFence);
-            var daemon=new MoneroDaemonClient(new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2),json);
+            var daemon=new MoneroDaemonClient(com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()),json);
             var runtime=new WalletRuntimeConfigService(profiles,new WalletSystemConfigRepository(jdbc));
             var service=new MoneroTransactionService(daemon,submissions,signing,nodes,profiles,addresses,collections,CustodyTestSupport.gas(jdbc),runtime,com.surprising.wallet.testutil.MpcAuthorizationTestSupport.service(jdbc,json,support.manager));
             var scanner=new MoneroDepositScanner(daemon,signing,submissions,nodes,profiles,new WalletMpcKeyEpochRepository(jdbc,json),addresses,

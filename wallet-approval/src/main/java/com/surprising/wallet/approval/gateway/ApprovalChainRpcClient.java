@@ -2,6 +2,10 @@ package com.surprising.wallet.approval.gateway;
 
 import com.surprising.wallet.approval.config.ApprovalChainRpcProperties;
 import com.surprising.wallet.common.approval.ApprovalAssetSnapshot;
+import com.surprising.wallet.common.chain.ChainRpcNode;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
+import com.surprising.wallet.common.rpc.ChainRpcTransport;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.file.*;
@@ -28,9 +32,37 @@ public class ApprovalChainRpcClient implements AutoCloseable {
     private final Map<String,Endpoint> endpoints=new HashMap<>();
     private final HttpClient http;private final ObjectMapper json;private final Clock clock;private final Duration timeout;
     public ApprovalChainRpcClient(ApprovalChainRpcProperties properties,ObjectMapper json,Clock clock) throws java.io.IOException {
+        this(properties,json,clock,Optional.empty());
+    }
+    @Autowired
+    public ApprovalChainRpcClient(ApprovalChainRpcProperties properties,ObjectMapper json,Clock clock,Optional<ChainRpcRegistry> sharedRegistry) throws java.io.IOException {
         this.json=json;this.clock=clock;this.timeout=properties.timeout();
-        for(var profile:properties.profiles())endpoints.put(profile.chain()+":"+profile.network()+":"+profile.role(),new Endpoint(profile,headers(profile.headersFile())));
+        for(var profile:properties.profiles()) {
+            var resolved=resolveEndpoint(profile,sharedRegistry.orElse(null));
+            endpoints.put(profile.chain()+":"+profile.network()+":"+profile.role(),resolved);
+        }
         http=HttpClient.newBuilder().connectTimeout(timeout).followRedirects(HttpClient.Redirect.NEVER).build();
+    }
+    private Endpoint resolveEndpoint(ApprovalChainRpcProperties.Profile profile,ChainRpcRegistry sharedRegistry) throws java.io.IOException {
+        if(profile.endpoint()!=null) {
+            return new Endpoint(profile,headers(profile.headersFile()));
+        }
+        require(sharedRegistry!=null,"missing RPC endpoint for "+profile.chain()+"/"+profile.network());
+        ChainRpcNode shared=sharedRegistry.enabledNodes(profile.chain(),profile.network(),"rpc").stream()
+                .filter(n->!ChainRpcTransport.isWebSocketUrl(n.getRpcUrl()))
+                .findFirst()
+                .orElseThrow(()->new IllegalStateException("missing shared HTTP/gRPC RPC node for "+profile.chain()+"/"+profile.network()));
+        String rawUrl=shared.getRpcUrl().contains("://")?shared.getRpcUrl():"https://"+shared.getRpcUrl();
+        var effective=new ApprovalChainRpcProperties.Profile(profile.chain(),profile.network(),profile.role(),
+                profile.networkIdentity(),URI.create(rawUrl),profile.headersFile(),profile.parameters());
+        Map<String,String> merged=new LinkedHashMap<>(headers(profile.headersFile()));
+        if(shared.getApiKey()!=null && !shared.getApiKey().isBlank()) {
+            String headerName=shared.getAuthHeaderName()==null || shared.getAuthHeaderName().isBlank()
+                    ?("bearer".equalsIgnoreCase(shared.getAuthType())?"Authorization":"X-API-Key"):shared.getAuthHeaderName();
+            String value="bearer".equalsIgnoreCase(shared.getAuthType())?"Bearer "+shared.getApiKey():shared.getApiKey();
+            merged.putIfAbsent(headerName,value);
+        }
+        return new Endpoint(effective,Map.copyOf(merged));
     }
     public Reads open(ApprovalAssetSnapshot asset,String role) {
         require(!TransactionSynchronizationManager.isActualTransactionActive(),"independent account observation cannot run under database locks");

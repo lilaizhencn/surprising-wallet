@@ -78,10 +78,13 @@ class WalletTokenValidationIntegrationTest {
             exchange.sendResponseHeaders(200, body.length); exchange.getResponseBody().write(body); exchange.close();
         });
         server.start();
-        new ChainRpcNodeRepository(jdbc).insert("ETH", "sepolia", "test", "token-validation-local", "rpc",
-                "HTTP_JSON_RPC", "http://127.0.0.1:" + server.getAddress().getPort() + "/rpc", "API_KEY", null,
-                "local-test-key", null, null, 0, 0, true, null, null);
-        var nodes = new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc), "test", 1);
+        var localNode = com.surprising.wallet.common.chain.ChainRpcNode.builder()
+                .chain("ETH").network("sepolia").environment("test").nodeLabel("token-validation-local")
+                .purpose("rpc").connectionType("HTTP_JSON_RPC")
+                .rpcUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/rpc")
+                .authType("API_KEY").apiKey("local-test-key").priority(0).minRequestIntervalMs(0).enabled(true).build();
+        var registry = com.surprising.wallet.common.rpc.ChainRpcRegistry.ofNodes("test", List.of(localNode));
+        var nodes = ChainRpcNodeService.forNodes("test", List.of(localNode), mapper);
         var rpc = spy(new WalletRpcClient(mapper, nodes));
         doAnswer(invocation -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "RPC must run outside the database transaction");
@@ -92,7 +95,7 @@ class WalletTokenValidationIntegrationTest {
         context.register(Transactions.class);
         context.registerBean(PlatformTransactionManager.class, () -> manager);
         context.registerBean(WalletTokenConfigService.class, () -> new WalletTokenConfigService(
-                RuntimeTestSupport.database(jdbc), new ChainProfileRepository(jdbc), new ChainRpcNodeRepository(jdbc),
+                RuntimeTestSupport.database(jdbc), new ChainProfileRepository(jdbc), registry,
                 new ChainAssetRepository(jdbc), new TokenConfigRepository(jdbc),
                 new WalletConfigIdentityGuard(new ChainAddressRepository(jdbc), new LedgerBalanceRepository(jdbc),
                         new DepositRecordRepository(jdbc), new WithdrawalOrderRepository(jdbc), new CollectionRecordRepository(jdbc),

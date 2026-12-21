@@ -2,9 +2,10 @@ package com.surprising.wallet.service;
 
 import com.surprising.wallet.chain.signing.MpcNodes;
 import com.surprising.wallet.common.chain.AccountChainProfile;
+import com.surprising.wallet.common.chain.ChainRpcNode;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
 import com.surprising.wallet.chain.model.ChainAsset;
 import com.surprising.wallet.chain.model.TokenConfiguration;
-import com.surprising.wallet.repository.ChainRpcNodeRepository.Overview;
 import com.surprising.wallet.service.WalletRuntimeConfigService.GlobalSwitches;
 import static com.surprising.wallet.service.WalletRuntimeConfigService.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +28,6 @@ import com.surprising.wallet.model.CustodyPrincipal;
 import com.surprising.wallet.model.PageView;
 import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.CustodyAuditRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
 import com.surprising.wallet.repository.WalletSystemConfigRepository;
@@ -48,8 +48,8 @@ public class WalletConfigOverviewService {
     private final TokenConfigRepository tokenConfigRepository;
     /** 链资产仓储。 */
     private final ChainAssetRepository chainAssetRepository;
-    /** RPC 节点仓储。 */
-    private final ChainRpcNodeRepository rpcNodeRepository;
+    /** 基于配置文件的 RPC 节点注册表。 */
+    private final ChainRpcRegistry chainRpcRegistry;
     private final CustodyAuditRepository audits;
     /**
      * 提供密钥配置状态，概览接口不读取或返回私钥材料。
@@ -62,7 +62,7 @@ public class WalletConfigOverviewService {
                                        ChainProfileRepository chainProfileRepository,
                                        TokenConfigRepository tokenConfigRepository,
                                        ChainAssetRepository chainAssetRepository,
-                                       ChainRpcNodeRepository rpcNodeRepository,
+                                       ChainRpcRegistry chainRpcRegistry,
                                        CustodyAuditRepository audits,
                                        MpcNodes mpcNodes,
                                        @Value("${sw.app.env.name:dev}")
@@ -71,7 +71,7 @@ public class WalletConfigOverviewService {
         this.chainProfileRepository = chainProfileRepository;
         this.tokenConfigRepository = tokenConfigRepository;
         this.chainAssetRepository = chainAssetRepository;
-        this.rpcNodeRepository = rpcNodeRepository;
+        this.chainRpcRegistry = chainRpcRegistry;
         this.audits = audits;
         this.mpcNodes = mpcNodes;
         this.environment = normalizeEnvironment(environment);
@@ -96,7 +96,7 @@ public class WalletConfigOverviewService {
         List<AccountChainProfile> profiles = chainProfileRepository.listAll();
         List<TokenConfiguration> tokens = tokenConfigRepository.listAll();
         List<ChainAsset> assets = chainAssetRepository.listNonNativeOverview();
-        List<Overview> rpcNodes = rpcNodeRepository.listOverview();
+        List<ChainRpcNode> rpcNodes = chainRpcRegistry.listAll();
         boolean production = WalletEnvironmentPolicy.isProduction(environment);
 
         List<AnomalyView> anomalies = findAnomalies(
@@ -128,7 +128,7 @@ public class WalletConfigOverviewService {
         int enabledNetworkCount = (int) profiles.stream().filter(AccountChainProfile::getEnabled).count();
         int enabledTokenCount = (int) tokens.stream().filter(TokenConfiguration::enabled).count();
         int enabledRpcNodeCount = (int) rpcNodes.stream()
-                .filter(Overview::enabled)
+                .filter(n -> Boolean.TRUE.equals(n.getEnabled()))
                 .filter(this::currentEnvironment)
                 .count();
 
@@ -181,7 +181,7 @@ public class WalletConfigOverviewService {
                                             List<AccountChainProfile> profiles,
                                             List<TokenConfiguration> tokens,
                                             List<ChainAsset> assets,
-                                            List<Overview> rpcNodes) {
+                                            List<ChainRpcNode> rpcNodes) {
         List<AnomalyView> anomalies = new ArrayList<>();
         if (!mpcConfigured) {
             anomalies.add(new AnomalyView(
@@ -206,9 +206,9 @@ public class WalletConfigOverviewService {
                 .map(profile -> profileKey(profile.getChain(), profile.getNetwork()))
                 .collect(Collectors.toSet());
         Set<NetworkKey> enabledRpcKeys = rpcNodes.stream()
-                .filter(Overview::enabled)
+                .filter(n -> Boolean.TRUE.equals(n.getEnabled()))
                 .filter(this::currentEnvironment)
-                .map(rpc -> profileKey(rpc.chain(), rpc.network()))
+                .map(rpc -> profileKey(rpc.getChain(), rpc.getNetwork()))
                 .collect(Collectors.toSet());
         for (AccountChainProfile profile : profiles) {
             if (!profile.getEnabled()) {
@@ -340,14 +340,14 @@ public class WalletConfigOverviewService {
                 counts.merge(profileKey(token.chain(), token.network()), 1, Integer::sum));
         return counts;
     }
-    private Map<NetworkKey, Integer> enabledRpcCounts(List<Overview> nodes) {
+    private Map<NetworkKey, Integer> enabledRpcCounts(List<ChainRpcNode> nodes) {
         Map<NetworkKey, Integer> counts = new HashMap<>();
-        nodes.stream().filter(Overview::enabled).filter(this::currentEnvironment).forEach(node ->
-                counts.merge(profileKey(node.chain(), node.network()), 1, Integer::sum));
+        nodes.stream().filter(n -> Boolean.TRUE.equals(n.getEnabled())).filter(this::currentEnvironment).forEach(node ->
+                counts.merge(profileKey(node.getChain(), node.getNetwork()), 1, Integer::sum));
         return counts;
     }
-    private boolean currentEnvironment(Overview row) {
-        return environment.equalsIgnoreCase(row.environment());
+    private boolean currentEnvironment(ChainRpcNode row) {
+        return chainRpcRegistry.matchesEnvironment(row, environment);
     }
 
     private static boolean sameContract(String left, String right) {

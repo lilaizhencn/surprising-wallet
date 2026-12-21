@@ -1,8 +1,6 @@
-package com.surprising.wallet.chain.rpc;
+package com.surprising.wallet.common.rpc;
 
-import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -33,16 +31,9 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * 持久化多路复用 JSON-RPC WebSocket 连接池。
  *
- * <p>按 {@code (rpcUrl, authHeaders)} 维度复用长连接，支持：</p>
- * <ul>
- *   <li>并发请求按唯一 wire ID 多路复用，自动映射并还原调用方原始 {@code id}</li>
- *   <li>完整重组分片 WebSocket 文本帧（{@code last == false}）</li>
- *   <li>定时 Ping 心跳保活，提前清理半开死连接</li>
- *   <li>断线/异常自动驱逐并快速失败在途请求，配合上层 failover 与透明重连</li>
- * </ul>
+ * <p>按 {@code (rpcUrl, authHeaders)} 复用长连接，支持并发多路复用、分片帧重组、心跳保活与断线快速失败。</p>
  */
 @Slf4j
-@Component
 public class JsonRpcWebSocketPool implements AutoCloseable {
     private static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
@@ -83,10 +74,8 @@ public class JsonRpcWebSocketPool implements AutoCloseable {
         }
     }
 
-    /**
-     * 发送标准 JSON-RPC 2.0 方法调用，返回解析后的完整响应体（含 {@code result} 或 {@code error}）。
-     */
-    public JsonNode call(String rpcUrl, Map<String, String> headers, String method, List<?> params) throws IOException {
+    /** 发送标准 JSON-RPC 2.0 方法调用，params 支持 List 或 Map/Object。 */
+    public JsonNode call(String rpcUrl, Map<String, String> headers, String method, Object params) throws IOException {
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("jsonrpc", "2.0");
         payload.put("id", 1L);
@@ -95,9 +84,7 @@ public class JsonRpcWebSocketPool implements AutoCloseable {
         return executeObjectRequest(rpcUrl, headers, payload, false);
     }
 
-    /**
-     * 发送原始 JSON-RPC 2.0 请求文本并返回响应文本，透明重写并还原 {@code id} 字段以支持多路复用。
-     */
+    /** 发送原始 JSON-RPC 2.0 请求文本并返回响应文本，透明重写并还原 {@code id} 字段。 */
     public String sendRawJsonRpc(String rpcUrl, Map<String, String> headers, String rawJsonPayload) throws IOException {
         JsonNode parsed;
         try {
@@ -156,7 +143,6 @@ public class JsonRpcWebSocketPool implements AutoCloseable {
         if (existing != null && existing.isOpen()) {
             return existing;
         }
-        // Per-endpoint creation synchronized via compute to avoid duplicate handshakes under concurrency
         final IOException[] connectFailure = new IOException[1];
         ManagedConnection resolved = connections.compute(key, (k, current) -> {
             if (current != null && current.isOpen()) {
@@ -248,7 +234,6 @@ public class JsonRpcWebSocketPool implements AutoCloseable {
     }
 
     @Override
-    @PreDestroy
     public void close() {
         if (!closed.compareAndSet(false, true)) {
             return;
@@ -360,9 +345,6 @@ public class JsonRpcWebSocketPool implements AutoCloseable {
         }
 
         void closeQuietly(Throwable reason) {
-            if (!open.compareAndSet(false, false)) {
-                // already closing/closed; still fail any residual futures
-            }
             open.set(false);
             IOException failure = reason instanceof IOException io
                     ? io

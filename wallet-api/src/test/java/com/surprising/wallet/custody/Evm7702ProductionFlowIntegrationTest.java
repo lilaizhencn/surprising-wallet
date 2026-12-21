@@ -17,7 +17,6 @@ import com.surprising.wallet.model.CustodySecurityProperties;
 import com.surprising.wallet.repository.ChainAddressRepository;
 import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.CustodyAddressRepository;
 import com.surprising.wallet.repository.CustodyGasAccountRepository;
 import com.surprising.wallet.repository.CustodyWithdrawalRepository;
@@ -194,19 +193,16 @@ class Evm7702ProductionFlowIntegrationTest {
                 """,
                 chainId, chain);
         jdbc.update("update token_config set network = 'local' where chain = ? and enabled = true", chain);
-        jdbc.update("""
-                insert into chain_rpc_node(
-                    id, chain, network, environment, node_label, purpose,
-                    connection_type, rpc_url, priority, min_request_interval_ms, enabled)
-                values (9901, ?, 'local', 'eip7702-test', 'hardhat-prague',
-                        'rpc', 'HTTP_JSON_RPC', ?, 1, 0, true)
-                """, chain, RPC);
         profile = chainRepository.chainProfileRepository.findAccountByChain(chain).orElseThrow();
         nativeSymbol = profile.getNativeSymbol();
         depositScanner = com.surprising.wallet.testutil.EvmScanTestSupport.scanner(
                 jdbc, ChainType.valueOf(chain), RPC, 1, httpServices);
 
-        ChainRpcNodeService rpcNodes = new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc), "eip7702-test", 1);
+        ChainRpcNodeService rpcNodes = ChainRpcNodeService.forNodes("eip7702-test", List.of(
+                com.surprising.wallet.common.chain.ChainRpcNode.builder()
+                        .chain(chain).network("local").environment("eip7702-test")
+                        .nodeLabel("hardhat-prague").purpose("rpc").connectionType("HTTP_JSON_RPC")
+                        .rpcUrl(RPC).priority(1).minRequestIntervalMs(0).enabled(true).build()), objectMapper);
         CustodySecurityProperties security = new CustodySecurityProperties();
         security.setSecretMasterKey("11".repeat(32));
         crypto = new CustodyCryptoService(security);

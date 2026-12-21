@@ -78,7 +78,7 @@ public final class MpcHyperCoreFundedNativeProbe {
                 """, purpose, ENDPOINT);
             var profiles = new ChainProfileRepository(jdbc); var profile = profiles.findAccountByChain("HYPERCORE").orElseThrow();
             require(profile.getNetwork().equals("testnet"), "mainnet actions are forbidden in funded acceptance");
-            var realApi = new HyperCoreApiClient(JSON, profiles, new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc), "mpc-funded", 2));
+            var realApi = new HyperCoreApiClient(JSON, profiles, com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-funded", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
             var addresses = new ChainAddressRepository(jdbc); var custody = new CustodyAddressRepository(jdbc);
             var subjects = new CustodyDerivationSubjectRepository(jdbc); int namespace = tenants.findById(tenant).orElseThrow().derivationNamespace();
             var publisher = MpcSigningNativeProbe.addresses(jdbc, signing, nodes, manager);

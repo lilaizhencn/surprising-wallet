@@ -34,7 +34,7 @@ public final class MpcPolkadotNativeProbe {
         jdbc.update("update chain_rpc_node set enabled=false where chain='DOT'");
         for(var role:Role.values())jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('DOT',?,'mpc-test',?,?,?,0)",profile.getNetwork(),"mpc-dot-component-"+role,role==Role.RELAY?"relay_rpc":"rpc",fixture.path("publicRpcUrls").path(role.name()).asText());
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,auth_type,api_key,min_request_interval_ms) values ('DOT',?,'mpc-test','mpc-dot-component-runtime','runtime',?,'BEARER',?,0)",profile.getNetwork(),gateway.toString(),fixture.path("runtimeApiKey").asText());
-        var rpc=new PolkadotRuntimeClient(new ChainProfileRepository(jdbc),new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));
+        var rpc=new PolkadotRuntimeClient(new ChainProfileRepository(jdbc),com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
 
         long id=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='DOT' and subject='native-customer'",Long.class,tenant);
         var source=new ChainAddressRepository(jdbc).findOwned(tenant,id).orElseThrow();var key=signing.requireKey(tenant,source.getMpcKeyId());String recipient=MpcPolkadotTransactionCodec.address(HEX.parseHex("cd".repeat(32)),42);

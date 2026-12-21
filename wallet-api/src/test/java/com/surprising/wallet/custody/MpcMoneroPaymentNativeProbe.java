@@ -105,7 +105,7 @@ public final class MpcMoneroPaymentNativeProbe {
                     require(receipt.request().online().size()==1 && selected.originalHolders().contains(receipt.request().online().getFirst())
                             && receipt.result().monero().path("transactionHash").asText().equals(selected.transactionHash()),"native single-holder relay changed its parent transaction");
                 } else if(phase.equals("observe")) {
-                    var daemon=new MoneroDaemonClient(new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2),json);
+                    var daemon=new MoneroDaemonClient(com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()),json);
                     var network=daemon.network("regtest");var header=daemon.header("regtest",network.height()-1);
                     var anchor=new MoneroScanAnchorService.Anchor("regtest",network.genesisHash(),new ChainScanPoint(header.height(),header.height(),header.hash()),header.parentHash());
                     var observation=signing.observeMonero(tenant,source.getMpcKeyId(),source.getAddress(),Math.max(0,header.height()-1000),anchor,selected.transactionHash(),nodes);

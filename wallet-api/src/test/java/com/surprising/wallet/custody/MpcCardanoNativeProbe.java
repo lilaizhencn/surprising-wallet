@@ -8,7 +8,6 @@ import com.surprising.wallet.chain.signing.MpcNodes;
 import com.surprising.wallet.common.chain.ChainType;
 import com.surprising.wallet.common.signing.MpcSignCommand;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import com.surprising.wallet.service.MpcSigningService;
 import java.math.BigInteger;
@@ -47,7 +46,7 @@ public final class MpcCardanoNativeProbe {
         var profile = profiles.findAccountByChain("ADA").orElseThrow();
         jdbc.update("update chain_rpc_node set enabled=false where chain='ADA'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('ADA',?,'mpc-test','mpc-cardano-native','rpc',?,0)", profile.getNetwork(), endpoint.toString());
-        var rpc = new CardanoRpcClient(profiles, new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc), "mpc-test", 2));
+        var rpc = new CardanoRpcClient(profiles, com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));
         var genesis = rpc.genesis();
         require(fixture.path("genesisHash").asText().equals(HEX.formatHex(genesis.getGenesis().toByteArray()))
                 && genesis.getCardano().getNetworkMagic() == fixture.path("magic").asInt(), "Cardano native genesis differs");

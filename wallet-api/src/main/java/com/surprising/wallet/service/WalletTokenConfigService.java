@@ -32,9 +32,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.surprising.wallet.model.CustodyPrincipal;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
 import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.CustodyAuditRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
 import com.surprising.wallet.service.WalletRuntimeConfigService.GlobalSwitches;
@@ -46,7 +46,7 @@ import static com.surprising.wallet.service.WalletConfigSupport.*;
 public class WalletTokenConfigService {
     private final WalletRuntimeConfigService runtimeConfig;
     private final ChainProfileRepository chainProfileRepository;
-    private final ChainRpcNodeRepository rpcNodeRepository;
+    private final ChainRpcRegistry chainRpcRegistry;
     private final ChainAssetRepository chainAssetRepository;
     private final TokenConfigRepository tokenConfigRepository;
     private final WalletConfigIdentityGuard identityGuard;
@@ -58,7 +58,7 @@ public class WalletTokenConfigService {
 
     public WalletTokenConfigService(WalletRuntimeConfigService runtimeConfig,
                                    ChainProfileRepository chainProfileRepository,
-                                   ChainRpcNodeRepository rpcNodeRepository,
+                                   ChainRpcRegistry chainRpcRegistry,
                                    ChainAssetRepository chainAssetRepository,
                                    TokenConfigRepository tokenConfigRepository,
                                    WalletConfigIdentityGuard identityGuard,
@@ -67,7 +67,7 @@ public class WalletTokenConfigService {
                                    WalletRpcClient rpcClient, PlatformTransactionManager manager) {
         this.runtimeConfig = runtimeConfig;
         this.chainProfileRepository = chainProfileRepository;
-        this.rpcNodeRepository = rpcNodeRepository;
+        this.chainRpcRegistry = chainRpcRegistry;
         this.chainAssetRepository = chainAssetRepository;
         this.tokenConfigRepository = tokenConfigRepository;
         this.identityGuard = identityGuard;
@@ -305,9 +305,9 @@ public class WalletTokenConfigService {
     }
 
     private ChainRpcNode requireTokenValidationRpc(String chain, String network) {
-        return rpcNodeRepository.listTokenValidationNodes(chain, network, environment).stream().findFirst()
+        return chainRpcRegistry.findTokenValidationNode(chain, network)
                 .orElseThrow(() -> new IllegalStateException(
-                        "an enabled HTTP JSON-RPC node is required to validate an EVM token"));
+                        "an enabled JSON-RPC node is required to validate an EVM token"));
     }
 
     private static BigInteger quantity(JsonNode result, String field) {

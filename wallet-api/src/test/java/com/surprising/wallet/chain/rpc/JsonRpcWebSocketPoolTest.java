@@ -5,8 +5,8 @@ import com.surprising.wallet.chain.evm.EvmHttpServiceFactory;
 import com.surprising.wallet.chain.solana.SolanaRpcClient;
 import com.surprising.wallet.common.chain.AccountChainProfile;
 import com.surprising.wallet.common.chain.ChainRpcNode;
+import com.surprising.wallet.common.rpc.JsonRpcWebSocketPool;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -139,17 +139,16 @@ class JsonRpcWebSocketPoolTest {
         ChainProfileRepository profiles = mock(ChainProfileRepository.class);
         when(profiles.findAccountByChain("SOLANA")).thenReturn(Optional.of(
                 AccountChainProfile.builder().chain("SOLANA").network("mainnet").enabled(true).build()));
-        ChainRpcNodeRepository repo = mock(ChainRpcNodeRepository.class);
-
         ChainRpcNode wsNode = ChainRpcNode.builder()
-                .chain("SOLANA").network("mainnet").nodeLabel("publicnode-solana-mainnet-ws")
+                .chain("SOLANA").network("mainnet").environment("prod").purpose("rpc")
+                .nodeLabel("publicnode-solana-mainnet-ws")
                 .connectionType("WS_JSON_RPC").rpcUrl(wsServer.url()).priority(10).enabled(true).build();
         ChainRpcNode httpNode = ChainRpcNode.builder()
-                .chain("SOLANA").network("mainnet").nodeLabel("publicnode-solana-mainnet-http")
+                .chain("SOLANA").network("mainnet").environment("prod").purpose("rpc")
+                .nodeLabel("publicnode-solana-mainnet-http")
                 .connectionType("HTTP_JSON_RPC").rpcUrl(httpUrl).priority(20).enabled(true).build();
-        when(repo.listRuntimeNodes("SOLANA", "mainnet", "prod", "rpc")).thenReturn(List.of(wsNode, httpNode));
 
-        ChainRpcNodeService nodeService = new ChainRpcNodeService(repo, "prod", 4);
+        ChainRpcNodeService nodeService = ChainRpcNodeService.forNodes("prod", List.of(wsNode, httpNode), mapper);
         try (JsonRpcWebSocketPool pool = new JsonRpcWebSocketPool(mapper, Duration.ofSeconds(3), Duration.ofSeconds(3), 0)) {
             SolanaRpcClient solana = new SolanaRpcClient(mapper, profiles, nodeService, Optional.of(pool));
 
@@ -166,8 +165,7 @@ class JsonRpcWebSocketPoolTest {
 
     @Test
     void providerLimitIsolatesDifferentChainsSharingPublicNode() throws Exception {
-        ChainRpcNodeRepository repo = mock(ChainRpcNodeRepository.class);
-        ChainRpcNodeService nodeService = new ChainRpcNodeService(repo, "prod", 1);
+        ChainRpcNodeService nodeService = ChainRpcNodeService.forNodes("prod", List.of(), mapper);
 
         ChainRpcNode ethNode = ChainRpcNode.builder()
                 .chain("ETH").network("mainnet").nodeLabel("publicnode-eth-mainnet-ws")

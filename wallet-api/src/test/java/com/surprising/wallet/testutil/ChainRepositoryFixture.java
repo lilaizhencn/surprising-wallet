@@ -16,7 +16,6 @@ public class ChainRepositoryFixture {
     public final ChainAssetRepository chainAssetRepository;
     public final TokenConfigRepository tokenConfigRepository;
     public final WalletSystemConfigRepository walletSystemConfigRepository;
-    public final ChainRpcNodeRepository chainRpcNodeRepository;
     public final AccountSequenceRepository accountSequenceRepository;
     public final EvmTransactionRepository evmTransactionRepository;
     public final TronTransactionRepository tronTransactionRepository;
@@ -55,7 +54,6 @@ public class ChainRepositoryFixture {
         chainAssetRepository = mock(ChainAssetRepository.class);
         tokenConfigRepository = mock(TokenConfigRepository.class);
         walletSystemConfigRepository = mock(WalletSystemConfigRepository.class);
-        chainRpcNodeRepository = mock(ChainRpcNodeRepository.class);
         accountSequenceRepository = mock(AccountSequenceRepository.class);
         evmTransactionRepository = mock(EvmTransactionRepository.class);
         tronTransactionRepository = mock(TronTransactionRepository.class);
@@ -97,7 +95,6 @@ public class ChainRepositoryFixture {
         chainAssetRepository = new ChainAssetRepository(jdbc);
         tokenConfigRepository = new TokenConfigRepository(jdbc);
         walletSystemConfigRepository = new WalletSystemConfigRepository(jdbc);
-        chainRpcNodeRepository = new ChainRpcNodeRepository(jdbc);
         accountSequenceRepository = new AccountSequenceRepository(jdbc);
         evmTransactionRepository = new EvmTransactionRepository(jdbc);
         tronTransactionRepository = new TronTransactionRepository(jdbc);
@@ -148,7 +145,6 @@ public class ChainRepositoryFixture {
                 chainAssetRepository,
                 tokenConfigRepository,
                 walletSystemConfigRepository,
-                chainRpcNodeRepository,
                 accountSequenceRepository,
                 evmTransactionRepository,
                 tronTransactionRepository,
@@ -188,7 +184,6 @@ public class ChainRepositoryFixture {
         register(context, ChainAssetRepository.class, chainAssetRepository);
         register(context, TokenConfigRepository.class, tokenConfigRepository);
         register(context, WalletSystemConfigRepository.class, walletSystemConfigRepository);
-        register(context, ChainRpcNodeRepository.class, chainRpcNodeRepository);
         register(context, AccountSequenceRepository.class, accountSequenceRepository);
         register(context, EvmTransactionRepository.class, evmTransactionRepository);
         register(context, TronTransactionRepository.class, tronTransactionRepository);

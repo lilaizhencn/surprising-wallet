@@ -18,9 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.surprising.wallet.model.CustodyPrincipal;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
 import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.CustodyAuditRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
 import com.surprising.wallet.service.WalletRpcConfigService.RpcNodeView;
@@ -31,7 +31,7 @@ import static com.surprising.wallet.service.WalletConfigSupport.*;
 @Service
 public class WalletChainConfigService {
     private final ChainProfileRepository chainProfileRepository;
-    private final ChainRpcNodeRepository rpcNodeRepository;
+    private final ChainRpcRegistry chainRpcRegistry;
     private final ChainAssetRepository chainAssetRepository;
     private final TokenConfigRepository tokenConfigRepository;
     private final WalletConfigIdentityGuard identityGuard;
@@ -42,7 +42,7 @@ public class WalletChainConfigService {
     private final WalletTokenConfigService tokenConfig;
 
     public WalletChainConfigService(ChainProfileRepository chainProfileRepository,
-                                   ChainRpcNodeRepository rpcNodeRepository,
+                                   ChainRpcRegistry chainRpcRegistry,
                                    ChainAssetRepository chainAssetRepository,
                                    TokenConfigRepository tokenConfigRepository,
                                    WalletConfigIdentityGuard identityGuard,
@@ -51,7 +51,7 @@ public class WalletChainConfigService {
                                    WalletRpcConfigService rpcConfig,
                                    WalletTokenConfigService tokenConfig) {
         this.chainProfileRepository = chainProfileRepository;
-        this.rpcNodeRepository = rpcNodeRepository;
+        this.chainRpcRegistry = chainRpcRegistry;
         this.chainAssetRepository = chainAssetRepository;
         this.tokenConfigRepository = tokenConfigRepository;
         this.identityGuard = identityGuard;
@@ -154,7 +154,6 @@ public class WalletChainConfigService {
                 values.scanStartHeight(), values.scanMaxBlocksPerRun());
         if (!current.getChain().equalsIgnoreCase(values.chain())
                 || !current.getNetwork().equalsIgnoreCase(values.network())) {
-            rpcNodeRepository.moveChain(current.getChain(), current.getNetwork(), values.chain(), values.network());
             tokenConfigRepository.moveChain(current.getChain(), current.getNetwork(), values.chain(), values.network());
             if (!current.getChain().equalsIgnoreCase(values.chain())) {
                 chainAssetRepository.moveChain(current.getChain(), values.chain());
@@ -238,8 +237,8 @@ public class WalletChainConfigService {
             for (String purpose : WalletRpcPolicy.requiredPurposes(
                     chain.chain(), chain.network(), !tokens.isEmpty())) {
                 boolean present = rpcNodes.stream().anyMatch(node -> node.enabled()
-                        && node.environment().equalsIgnoreCase(environment)
-                        && node.purpose().equalsIgnoreCase(purpose));
+                        && ("*".equals(node.environment()) || node.environment().equalsIgnoreCase(environment))
+                        && (node.purpose().equalsIgnoreCase(purpose) || "all".equalsIgnoreCase(node.purpose())));
                 if (!present) {
                     checks.add("Missing enabled " + purpose + " RPC node for " + environment + ".");
                 }
@@ -295,11 +294,12 @@ public class WalletChainConfigService {
                     .add(token.symbol());
         }
         tokens.values().forEach(symbols -> symbols.sort(String::compareTo));
-        var rpcCounts = rpcNodeRepository.countByNetwork().stream().collect(Collectors.toMap(
-                row -> new NetworkKey(row.chain(), row.network()), row -> row.total()));
+        Map<String, Integer> rpcCounts = chainRpcRegistry.countByNetwork();
         return chainProfileRepository.listAll().stream().map(profile -> chainView(profile,
                 tokens.getOrDefault(profileKey(profile.getChain(), profile.getNetwork()), List.of()),
-                rpcCounts.getOrDefault(new NetworkKey(profile.getChain(), profile.getNetwork()), 0))).toList();
+                rpcCounts.getOrDefault(
+                        profile.getChain().toUpperCase(java.util.Locale.ROOT) + ":" + profile.getNetwork().toLowerCase(java.util.Locale.ROOT),
+                        0))).toList();
     }
 
     private void audit(CustodyPrincipal actor, String action, String resourceType,

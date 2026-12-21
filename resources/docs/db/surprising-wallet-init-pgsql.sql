@@ -318,8 +318,6 @@ ALTER TABLE IF EXISTS ONLY public.chain_signing_transaction DROP CONSTRAINT IF E
 ALTER TABLE IF EXISTS ONLY public.chain_signing_transaction DROP CONSTRAINT IF EXISTS chain_signing_transaction_chain_business_type_business_no_key;
 ALTER TABLE IF EXISTS ONLY public.chain_scan_height DROP CONSTRAINT IF EXISTS chain_scan_height_pkey;
 ALTER TABLE IF EXISTS ONLY public.chain_scan_height DROP CONSTRAINT IF EXISTS chain_scan_height_chain_scanner_name_key;
-ALTER TABLE IF EXISTS ONLY public.chain_rpc_node DROP CONSTRAINT IF EXISTS chain_rpc_node_unique_label;
-ALTER TABLE IF EXISTS ONLY public.chain_rpc_node DROP CONSTRAINT IF EXISTS chain_rpc_node_pkey;
 ALTER TABLE IF EXISTS ONLY public.chain_profile DROP CONSTRAINT IF EXISTS chain_profile_runtime_currency_id_network_key;
 ALTER TABLE IF EXISTS ONLY public.chain_profile DROP CONSTRAINT IF EXISTS chain_profile_pkey;
 ALTER TABLE IF EXISTS ONLY public.chain_profile DROP CONSTRAINT IF EXISTS chain_profile_chain_network_key;
@@ -356,7 +354,6 @@ ALTER TABLE IF EXISTS public.evm_nonce ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.deposit_record ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.collection_record ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.chain_scan_height ALTER COLUMN id DROP DEFAULT;
-ALTER TABLE IF EXISTS public.chain_rpc_node ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.chain_profile ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.chain_asset ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.chain_address ALTER COLUMN id DROP DEFAULT;
@@ -447,8 +444,6 @@ DROP TABLE IF EXISTS public.collection_record;
 DROP TABLE IF EXISTS public.chain_signing_transaction;
 DROP SEQUENCE IF EXISTS public.chain_scan_height_id_seq;
 DROP TABLE IF EXISTS public.chain_scan_height;
-DROP SEQUENCE IF EXISTS public.chain_rpc_node_id_seq;
-DROP TABLE IF EXISTS public.chain_rpc_node;
 DROP SEQUENCE IF EXISTS public.chain_profile_id_seq;
 DROP TABLE IF EXISTS public.chain_profile;
 DROP SEQUENCE IF EXISTS public.chain_asset_id_seq;
@@ -707,60 +702,6 @@ CREATE SEQUENCE public.chain_profile_id_seq
 --
 
 ALTER SEQUENCE public.chain_profile_id_seq OWNED BY public.chain_profile.id;
-
-
---
--- Name: chain_rpc_node; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.chain_rpc_node (
-    id bigint NOT NULL,
-    chain character varying(32) NOT NULL,
-    network character varying(32) NOT NULL,
-    environment character varying(32) DEFAULT 'dev'::character varying NOT NULL,
-    node_label character varying(64) NOT NULL,
-    purpose character varying(32) DEFAULT 'rpc'::character varying NOT NULL,
-    connection_type character varying(32) DEFAULT 'HTTP_JSON_RPC'::character varying NOT NULL,
-    rpc_url text NOT NULL,
-    auth_type character varying(32) DEFAULT 'NONE'::character varying NOT NULL,
-    auth_header_name character varying(64),
-    api_key_ref character varying(128),
-    username_ref character varying(128),
-    password_ref character varying(128),
-    priority integer DEFAULT 100 NOT NULL,
-    enabled boolean DEFAULT true NOT NULL,
-    renewal_due_at timestamp with time zone,
-    remark text,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    api_key character varying(1024),
-    username character varying(256),
-    password character varying(1024),
-    last_checked_at timestamp with time zone,
-    last_latency_ms bigint,
-    last_http_status integer,
-    last_error text,
-    min_request_interval_ms integer DEFAULT 0 NOT NULL
-);
-
-
---
--- Name: chain_rpc_node_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.chain_rpc_node_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: chain_rpc_node_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.chain_rpc_node_id_seq OWNED BY public.chain_rpc_node.id;
 
 
 --
@@ -2820,13 +2761,6 @@ ALTER TABLE ONLY public.chain_profile ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
--- Name: chain_rpc_node id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.chain_rpc_node ALTER COLUMN id SET DEFAULT nextval('public.chain_rpc_node_id_seq'::regclass);
-
-
---
 -- Name: chain_scan_height id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3096,22 +3030,6 @@ ALTER TABLE ONLY public.chain_profile
 
 ALTER TABLE ONLY public.chain_profile
     ADD CONSTRAINT chain_profile_runtime_currency_id_network_key UNIQUE (runtime_currency_id, network);
-
-
---
--- Name: chain_rpc_node chain_rpc_node_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.chain_rpc_node
-    ADD CONSTRAINT chain_rpc_node_pkey PRIMARY KEY (id);
-
-
---
--- Name: chain_rpc_node chain_rpc_node_unique_label; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.chain_rpc_node
-    ADD CONSTRAINT chain_rpc_node_unique_label UNIQUE (chain, network, environment, purpose, node_label);
 
 
 --
@@ -5128,9 +5046,7 @@ CREATE TABLE public.evm_collection_batch_attempt (
         'DROPPED'::character varying, 'REPLACED'::character varying,
         'FAILED'::character varying, 'UNKNOWN'::character varying])::text[])),
     CONSTRAINT evm_collection_batch_attempt_batch_fk FOREIGN KEY (tenant_id, batch_id)
-        REFERENCES public.evm_collection_batch(tenant_id, id) ON DELETE RESTRICT,
-    CONSTRAINT evm_collection_batch_attempt_rpc_fk FOREIGN KEY (rpc_node_id)
-        REFERENCES public.chain_rpc_node(id) ON DELETE RESTRICT
+        REFERENCES public.evm_collection_batch(tenant_id, id) ON DELETE RESTRICT
 );
 
 CREATE TABLE public.evm_withdrawal_batch (
@@ -5437,43 +5353,6 @@ INSERT INTO "public"."chain_profile" ("id", "chain", "network", "family", "runti
 INSERT INTO "public"."chain_profile" ("id", "chain", "network", "family", "runtime_currency_id", "bip44_coin_type", "native_symbol", "rpc_url", "explorer_url", "deposit_confirmations", "withdraw_confirmations", "default_fee_rate", "dust_threshold", "enabled", "created_at", "updated_at", "chain_id", "gas_policy", "scan_batch_size", "scan_enabled", "withdraw_enabled", "collection_enabled", "transfer_enabled", "scan_start_height", "scan_max_blocks_per_run") VALUES (154, 'XRP', 'mainnet', 'xrp', 144, 144, 'XRP', 'https://s1.ripple.com:51234/', 'https://livenet.xrpl.org/transactions/', 3, 3, 12, 1, false, '2026-06-27 12:10:00+08', '2026-06-27 12:10:00+08', NULL, 'xrpl', 100, false, false, false, false, 0, 0);
 
 
---
--- Data for Name: chain_rpc_node; Type: TABLE DATA; Schema: public; Owner: -
---
-
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (1, 'BTC', 'testnet3', 'dev', 'publicnode-btc-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://bitcoin-testnet-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'public BTC testnet JSON-RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (2, 'LTC', 'testnet', 'dev', 'litecoinspace-testnet', 'rpc', 'ESPLORA_HTTP', 'https://litecoinspace.org/testnet/api', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Litecoin testnet Esplora API', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (3, 'DOGE', 'testnet', 'dev', 'tatum-doge-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://dogecoin-testnet.gateway.tatum.io', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Dogecoin testnet RPC gateway', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (4, 'BCH', 'testnet', 'dev', 'tatum-bch-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://bitcoin-cash-testnet.gateway.tatum.io', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Bitcoin Cash testnet RPC gateway', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (5, 'SOLANA', 'devnet', 'dev', 'solana-devnet-public', 'rpc', 'HTTP_JSON_RPC', 'https://api.devnet.solana.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Solana devnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password", "min_request_interval_ms") VALUES (6, 'TON', 'testnet', 'dev', 'toncenter-testnet', 'rpc', 'HTTP_JSON', 'https://testnet.toncenter.com/api/v2', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 10, true, NULL, 'TON Center testnet API, optional API key', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL, 1050);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password", "min_request_interval_ms") VALUES (7, 'TON', 'testnet', 'dev', 'tonapi-testnet', 'indexer', 'HTTP_JSON', 'https://testnet.tonapi.io', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 20, true, NULL, 'TON API testnet indexer, optional API key', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL, 1050);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (8, 'APTOS', 'devnet', 'dev', 'aptos-devnet-public', 'rpc', 'HTTP_REST', 'https://fullnode.devnet.aptoslabs.com/v1', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Aptos devnet fullnode', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (9, 'APTOS', 'devnet', 'dev', 'aptos-devnet-faucet', 'faucet', 'HTTP_REST', 'https://faucet.devnet.aptoslabs.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Aptos devnet faucet', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (10, 'SUI', 'testnet', 'dev', 'sui-testnet-public', 'rpc', 'GRPC', 'fullnode.testnet.sui.io:443', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Sui testnet gRPC fullnode', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (11, 'SUI', 'testnet', 'dev', 'sui-testnet-faucet', 'faucet', 'HTTP_REST', 'https://faucet.testnet.sui.io/v2/gas', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Sui testnet faucet', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (12, 'ETH', 'sepolia', 'dev', 'publicnode-eth-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://ethereum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Ethereum Sepolia public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (13, 'BNB', 'testnet', 'dev', 'publicnode-bnb-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://bsc-testnet-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'BNB Chain testnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (14, 'POLYGON', 'amoy', 'dev', 'publicnode-polygon-amoy', 'rpc', 'HTTP_JSON_RPC', 'https://polygon-amoy-bor-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Polygon Amoy public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (15, 'ARBITRUM', 'sepolia', 'dev', 'publicnode-arbitrum-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://arbitrum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Arbitrum Sepolia public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (16, 'OPTIMISM', 'sepolia', 'dev', 'publicnode-optimism-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://optimism-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Optimism Sepolia public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (17, 'BASE', 'sepolia', 'dev', 'publicnode-base-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://base-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Base Sepolia public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (18, 'AVAX_C', 'fuji', 'dev', 'publicnode-avax-fuji', 'rpc', 'HTTP_JSON_RPC', 'https://avalanche-fuji-c-chain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Avalanche Fuji C-Chain public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (19, 'TRON', 'nile', 'dev', 'trongrid-nile-fullnode', 'rpc', 'GRPC', 'grpc.nile.trongrid.io:50051', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 10, true, NULL, 'TRON Nile fullnode gRPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (20, 'TRON', 'nile', 'dev', 'trongrid-nile-solidity', 'solidity', 'GRPC', 'grpc.nile.trongrid.io:50061', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 20, true, NULL, 'TRON Nile solidity gRPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (21, 'TRON', 'nile', 'dev', 'trongrid-nile-event', 'event', 'HTTP_JSON', 'https://nile.trongrid.io', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 30, true, NULL, 'TRON Nile event server', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (22, 'ETH', 'mainnet', 'prod', 'publicnode-eth-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://ethereum-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Ethereum mainnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (23, 'BNB', 'mainnet', 'prod', 'publicnode-bnb-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://bsc-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'BNB Chain mainnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (24, 'POLYGON', 'mainnet', 'prod', 'publicnode-polygon-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://polygon-bor-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Polygon mainnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (25, 'ARBITRUM', 'mainnet', 'prod', 'publicnode-arbitrum-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://arbitrum-one-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Arbitrum One public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (26, 'OPTIMISM', 'mainnet', 'prod', 'publicnode-optimism-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://optimism-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Optimism mainnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (27, 'BASE', 'mainnet', 'prod', 'publicnode-base-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://base-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Base mainnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (28, 'AVAX_C', 'mainnet', 'prod', 'publicnode-avax-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://avalanche-c-chain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, true, NULL, 'Avalanche C-Chain mainnet public RPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (29, 'TRON', 'mainnet', 'prod', 'trongrid-mainnet-fullnode', 'rpc', 'GRPC', 'grpc.trongrid.io:50051', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 10, true, NULL, 'TRON mainnet fullnode gRPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (30, 'TRON', 'mainnet', 'prod', 'trongrid-mainnet-solidity', 'solidity', 'GRPC', 'grpc.trongrid.io:50052', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 20, true, NULL, 'TRON mainnet solidity gRPC', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (31, 'TRON', 'mainnet', 'prod', 'trongrid-mainnet-event', 'event', 'HTTP_JSON', 'https://api.trongrid.io', 'API_KEY_OPTIONAL', NULL, NULL, NULL, NULL, 30, true, NULL, 'TRON mainnet event API', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-
--- Non-regtest test RPC defaults prefer official/recommended test endpoints.
 UPDATE "public"."chain_profile" SET "enabled" = false, "scan_enabled" = false, "withdraw_enabled" = false, "collection_enabled" = false, "transfer_enabled" = false, "updated_at" = "now"() WHERE "id" = 40;
 UPDATE "public"."chain_profile" SET "enabled" = true, "scan_enabled" = true, "withdraw_enabled" = true, "collection_enabled" = true, "transfer_enabled" = true, "gas_policy" = 'aptos', "updated_at" = "now"() WHERE "id" = 41;
 UPDATE "public"."chain_profile" SET "rpc_url" = 'https://bsc-testnet.bnbchain.org', "updated_at" = "now"() WHERE "id" = 139;
@@ -5482,128 +5361,6 @@ UPDATE "public"."chain_profile" SET "rpc_url" = 'https://sepolia-rollup.arbitrum
 UPDATE "public"."chain_profile" SET "rpc_url" = 'https://sepolia.optimism.io', "updated_at" = "now"() WHERE "id" = 145;
 UPDATE "public"."chain_profile" SET "rpc_url" = 'https://sepolia.base.org', "updated_at" = "now"() WHERE "id" = 147;
 UPDATE "public"."chain_profile" SET "rpc_url" = 'https://api.avax-test.network/ext/bc/C/rpc', "updated_at" = "now"() WHERE "id" = 149;
-
-UPDATE "public"."chain_rpc_node" SET "min_request_interval_ms" = 1000 WHERE "chain" IN ('BTC', 'LTC', 'DOGE', 'BCH') AND "environment" = 'dev';
-UPDATE "public"."chain_rpc_node" SET "remark" = 'Solana Labs Devnet public RPC; official public endpoint with rate limits.', "min_request_interval_ms" = 300 WHERE "id" = 5;
-UPDATE "public"."chain_rpc_node" SET "auth_header_name" = 'X-API-Key', "api_key_ref" = NULL, "remark" = 'TON Center testnet API; no-key is 1 rps, free key allows higher throughput.', "min_request_interval_ms" = 100 WHERE "id" = 6;
-UPDATE "public"."chain_rpc_node" SET "auth_type" = 'bearer', "auth_header_name" = 'Authorization', "api_key_ref" = NULL, "remark" = 'TON API testnet indexer; add a TonConsole key before reducing the interval.', "min_request_interval_ms" = 4100 WHERE "id" = 7;
-UPDATE "public"."chain_rpc_node" SET "network" = 'testnet', "node_label" = 'aptos-testnet-official', "rpc_url" = 'https://fullnode.testnet.aptoslabs.com/v1', "remark" = 'Aptos Labs testnet fullnode; stable integration network, limited per IP.', "min_request_interval_ms" = 250 WHERE "id" = 8;
-UPDATE "public"."chain_rpc_node" SET "network" = 'testnet', "node_label" = 'aptos-testnet-mint-page', "connection_type" = 'HTTP_LINK', "rpc_url" = 'https://aptos.dev/network/faucet', "enabled" = false, "remark" = 'Aptos testnet has no programmatic faucet; pre-fund the system faucet or hot wallet manually.', "min_request_interval_ms" = 0 WHERE "id" = 9;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'sui-testnet-official', "remark" = 'Sui public testnet JSON-RPC; rate limited and scheduled for migration away from public JSON-RPC.', "min_request_interval_ms" = 350 WHERE "id" = 10;
-UPDATE "public"."chain_rpc_node" SET "remark" = 'Sui testnet faucet API.', "min_request_interval_ms" = 1000 WHERE "id" = 11;
-UPDATE "public"."chain_rpc_node" SET "remark" = 'Ethereum Sepolia has no Ethereum Foundation hosted public JSON-RPC; PublicNode is the default external test endpoint.', "min_request_interval_ms" = 500 WHERE "id" = 12;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'bnbchain-testnet-official', "rpc_url" = 'https://bsc-testnet.bnbchain.org', "remark" = 'Official BNB Chain testnet RPC; documented public rate limit applies.', "min_request_interval_ms" = 100 WHERE "id" = 13;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'polygon-amoy-official-drpc', "rpc_url" = 'https://polygon-amoy.drpc.org', "remark" = 'Polygon official docs Amoy endpoint via dRPC.', "min_request_interval_ms" = 250 WHERE "id" = 14;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'arbitrum-sepolia-official', "rpc_url" = 'https://sepolia-rollup.arbitrum.io/rpc', "remark" = 'Official Arbitrum Sepolia RPC; no uptime, latency or rate-limit guarantees.', "min_request_interval_ms" = 250 WHERE "id" = 15;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'optimism-sepolia-official', "rpc_url" = 'https://sepolia.optimism.io', "remark" = 'Official OP Sepolia public RPC; rate limited and no WebSocket.', "min_request_interval_ms" = 250 WHERE "id" = 16;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'base-sepolia-official', "rpc_url" = 'https://sepolia.base.org', "remark" = 'Official Base Sepolia public RPC; rate limited and not for production traffic.', "min_request_interval_ms" = 250 WHERE "id" = 17;
-UPDATE "public"."chain_rpc_node" SET "node_label" = 'avalanche-fuji-official', "rpc_url" = 'https://api.avax-test.network/ext/bc/C/rpc', "remark" = 'Official Avalanche Fuji C-Chain public RPC.', "min_request_interval_ms" = 250 WHERE "id" = 18;
-UPDATE "public"."chain_rpc_node" SET "auth_header_name" = 'TRON-PRO-API-KEY', "api_key_ref" = NULL, "remark" = 'Official TRON Nile fullnode gRPC.', "min_request_interval_ms" = 250 WHERE "id" = 19;
-UPDATE "public"."chain_rpc_node" SET "auth_header_name" = 'TRON-PRO-API-KEY', "api_key_ref" = NULL, "remark" = 'Official TRON Nile solidity gRPC.', "min_request_interval_ms" = 250 WHERE "id" = 20;
-UPDATE "public"."chain_rpc_node" SET "auth_header_name" = 'TRON-PRO-API-KEY', "api_key_ref" = NULL, "remark" = 'Official TRON Nile event server.', "min_request_interval_ms" = 250 WHERE "id" = 21;
-UPDATE "public"."chain_rpc_node" SET "min_request_interval_ms" = 500 WHERE "environment" = 'prod' AND "chain" IN ('ETH', 'BNB', 'POLYGON', 'ARBITRUM', 'OPTIMISM', 'BASE', 'AVAX_C', 'TRON');
-
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (32, 'BNB', 'testnet', 'dev', 'publicnode-bnb-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://bsc-testnet-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 50, 500, true, NULL, 'PublicNode backup for BNB Chain testnet.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (33, 'POLYGON', 'amoy', 'dev', 'publicnode-polygon-amoy', 'rpc', 'HTTP_JSON_RPC', 'https://polygon-amoy-bor-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 50, 500, true, NULL, 'PublicNode backup for Polygon Amoy.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (34, 'ARBITRUM', 'sepolia', 'dev', 'publicnode-arbitrum-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://arbitrum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 50, 500, true, NULL, 'PublicNode backup for Arbitrum Sepolia.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (35, 'OPTIMISM', 'sepolia', 'dev', 'publicnode-optimism-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://optimism-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 50, 500, true, NULL, 'PublicNode backup for OP Sepolia.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (36, 'BASE', 'sepolia', 'dev', 'publicnode-base-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://base-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 50, 500, true, NULL, 'PublicNode backup for Base Sepolia.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (37, 'AVAX_C', 'fuji', 'dev', 'publicnode-avax-fuji', 'rpc', 'HTTP_JSON_RPC', 'https://avalanche-fuji-c-chain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 50, 500, true, NULL, 'PublicNode backup for Avalanche Fuji C-Chain.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (39, 'TRON', 'nile', 'dev', 'trongrid-nile-jsonrpc', 'jsonrpc', 'HTTP_JSON_RPC', 'https://nile.trongrid.io/jsonrpc/', 'API_KEY_OPTIONAL', 'TRON-PRO-API-KEY', NULL, NULL, NULL, 40, 250, true, NULL, 'Official TRON Nile JSON-RPC endpoint for tools that need JSON-RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (40, 'XRP', 'testnet', 'dev', 'xrpl-testnet-official', 'rpc', 'HTTP_JSON_RPC', 'https://s.altnet.rippletest.net:51234/', 'NONE', NULL, NULL, NULL, NULL, 10, 250, true, NULL, 'Official XRP Ledger testnet JSON-RPC public server.', '2026-06-27 12:10:00+08', '2026-06-27 12:10:00+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (41, 'XRP', 'mainnet', 'prod', 'xrpl-mainnet-official', 'rpc', 'HTTP_JSON_RPC', 'https://s1.ripple.com:51234/', 'NONE', NULL, NULL, NULL, NULL, 10, 250, true, NULL, 'Official XRP Ledger mainnet JSON-RPC public server; profile is disabled by default.', '2026-06-27 12:10:00+08', '2026-06-27 12:10:00+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (42, 'XRP', 'testnet', 'dev', 'drpc-xrp-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://ripple-testnet.drpc.org', 'NONE', NULL, NULL, NULL, NULL, 20, 500, true, NULL, 'dRPC XRP Ledger testnet backup endpoint.', '2026-06-27 12:10:00+08', '2026-06-27 12:10:00+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (43, 'XRP', 'testnet', 'dev', 'tatum-xrp-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://ripple-testnet.gateway.tatum.io', 'NONE', NULL, NULL, NULL, NULL, 30, 500, true, NULL, 'Tatum XRP Ledger testnet backup endpoint.', '2026-06-27 12:10:00+08', '2026-06-27 12:10:00+08', NULL, NULL, NULL);
-
--- Dedicated test2 RPC nodes. Runtime lookup is environment-exact: test2 never reads dev/prod nodes.
--- Provider keys are stored directly in chain_rpc_node.api_key or in the stored rpc_url. Replace CHANGE_ME_* values in DB before use.
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password")
-SELECT "id" + 100, "chain", "network", 'test2', "node_label" || '-dev-copy', "purpose", "connection_type", "rpc_url",
-       "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref",
-       "priority" + 100, "min_request_interval_ms", "enabled", "renewal_due_at",
-       'test2 fallback copied from dev. ' || COALESCE("remark", ''),
-       "created_at", "updated_at", "api_key", "username", "password"
-FROM "public"."chain_rpc_node"
-WHERE "environment" = 'dev' AND "enabled" = true;
-
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (200, 'ETH', 'sepolia', 'test2', 'alchemy-eth-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://eth-sepolia.g.alchemy.com/v2/CHANGE_ME_ALCHEMY_ETH_SEPOLIA_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Alchemy Ethereum Sepolia RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (201, 'ETH', 'sepolia', 'test2', 'drpc-eth-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://lb.drpc.live/sepolia/CHANGE_ME_DRPC_ETH_SEPOLIA_KEY', 'NONE', NULL, NULL, NULL, NULL, 6, 100, true, NULL, 'test2 dRPC Ethereum Sepolia RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (202, 'ETH', 'sepolia', 'test2', 'infura-eth-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://sepolia.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 7, 100, true, NULL, 'test2 Infura Ethereum Sepolia RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (203, 'BNB', 'testnet', 'test2', 'infura-bnb-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://bsc-testnet.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura BNB Chain testnet RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (204, 'POLYGON', 'amoy', 'test2', 'infura-polygon-amoy', 'rpc', 'HTTP_JSON_RPC', 'https://polygon-amoy.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura Polygon Amoy RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (205, 'BASE', 'sepolia', 'test2', 'infura-base-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://base-sepolia.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura Base Sepolia RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (206, 'OPTIMISM', 'sepolia', 'test2', 'infura-optimism-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://optimism-sepolia.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura OP Sepolia RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (207, 'ARBITRUM', 'sepolia', 'test2', 'infura-arbitrum-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://arbitrum-sepolia.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura Arbitrum Sepolia RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (208, 'AVAX_C', 'fuji', 'test2', 'infura-avalanche-fuji', 'rpc', 'HTTP_JSON_RPC', 'https://avalanche-fuji.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura Avalanche Fuji RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (209, 'SOLANA', 'devnet', 'test2', 'infura-solana-devnet', 'rpc', 'HTTP_JSON_RPC', 'https://solana-devnet.infura.io/v3/CHANGE_ME_INFURA_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'test2 Infura Solana Devnet RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (210, 'BTC', 'testnet3', 'test2', 'getblock-btc-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://go.getblock.io/CHANGE_ME_GETBLOCK_BTC_TESTNET_TOKEN', 'NONE', NULL, NULL, NULL, NULL, 5, 50, true, NULL, 'test2 GetBlock BTC testnet RPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (211, 'TON', 'testnet', 'test2', 'toncenter-testnet-keyed', 'rpc', 'HTTP_JSON', 'https://testnet.toncenter.com/api/v2', 'API_KEY_OPTIONAL', 'X-API-Key', NULL, NULL, NULL, 5, 100, true, NULL, 'test2 TON Center keyed testnet API.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', 'CHANGE_ME_TONCENTER_TESTNET_API_KEY', NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (212, 'TON', 'testnet', 'test2', 'tonapi-testnet-keyed', 'indexer', 'HTTP_JSON', 'https://testnet.tonapi.io', 'bearer', 'Authorization', NULL, NULL, NULL, 5, 500, true, NULL, 'test2 TON API keyed testnet indexer.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (213, 'TRON', 'nile', 'test2', 'trongrid-nile-fullnode-keyed', 'rpc', 'GRPC', 'grpc.nile.trongrid.io:50051', 'API_KEY_OPTIONAL', 'TRON-PRO-API-KEY', NULL, NULL, NULL, 5, 250, true, NULL, 'test2 TRON Nile fullnode gRPC with API key.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', 'CHANGE_ME_TRONGRID_NILE_API_KEY', NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (214, 'TRON', 'nile', 'test2', 'trongrid-nile-solidity-keyed', 'solidity', 'GRPC', 'grpc.nile.trongrid.io:50061', 'API_KEY_OPTIONAL', 'TRON-PRO-API-KEY', NULL, NULL, NULL, 5, 250, true, NULL, 'test2 TRON Nile solidity gRPC with API key.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', 'CHANGE_ME_TRONGRID_NILE_API_KEY', NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (215, 'TRON', 'nile', 'test2', 'trongrid-nile-event-keyed', 'event', 'HTTP_JSON', 'https://nile.trongrid.io', 'API_KEY_OPTIONAL', 'TRON-PRO-API-KEY', NULL, NULL, NULL, 5, 250, true, NULL, 'test2 TRON Nile event API with API key.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', 'CHANGE_ME_TRONGRID_NILE_API_KEY', NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (216, 'TRON', 'nile', 'test2', 'trongrid-nile-jsonrpc-keyed', 'jsonrpc', 'HTTP_JSON_RPC', 'https://nile.trongrid.io/jsonrpc/', 'API_KEY_OPTIONAL', 'TRON-PRO-API-KEY', NULL, NULL, NULL, 5, 250, true, NULL, 'test2 TRON Nile JSON-RPC with API key.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', 'CHANGE_ME_TRONGRID_NILE_API_KEY', NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (217, 'SUI', 'testnet', 'test2', 'sui-testnet-official', 'rpc', 'GRPC', 'fullnode.testnet.sui.io:443', 'NONE', NULL, NULL, NULL, NULL, 5, 350, true, NULL, 'test2 Sui official testnet gRPC.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (221, 'ETH', 'sepolia', 'test2', 'nownodes-eth-sepolia', 'rpc', 'HTTP_JSON_RPC', 'https://eth-sepolia.nownodes.io/CHANGE_ME_NOWNODES_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 8, 1000, true, NULL, 'test2 NOWNodes Ethereum Sepolia RPC backup. Replace CHANGE_ME_NOWNODES_API_KEY in DB before use.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (222, 'BTC', 'testnet3', 'test2', 'nownodes-btc-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://btc-testnet.nownodes.io/CHANGE_ME_NOWNODES_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 6, 1000, true, NULL, 'test2 NOWNodes Bitcoin testnet RPC backup. Replace CHANGE_ME_NOWNODES_API_KEY in DB before use.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (223, 'LTC', 'testnet', 'test2', 'nownodes-ltc-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://ltc-testnet.nownodes.io/CHANGE_ME_NOWNODES_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 1000, true, NULL, 'test2 NOWNodes Litecoin testnet JSON-RPC. Replace CHANGE_ME_NOWNODES_API_KEY in DB before use.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (224, 'DOGE', 'testnet', 'test2', 'nownodes-doge-testnet', 'rpc', 'HTTP_JSON_RPC', 'https://doge-testnet.nownodes.io/CHANGE_ME_NOWNODES_API_KEY', 'NONE', NULL, NULL, NULL, NULL, 5, 1000, true, NULL, 'test2 NOWNodes Dogecoin testnet RPC. Replace CHANGE_ME_NOWNODES_API_KEY in DB before use. BCH testnet endpoint was unavailable, so BCH is not added to test2.', '2026-06-25 00:12:12.264406+08', '2026-06-25 00:12:12.264406+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (225, 'NEAR', 'testnet', 'dev', 'near-testnet-official', 'rpc', 'HTTP_JSON_RPC', 'https://rpc.testnet.near.org', 'NONE', NULL, NULL, NULL, NULL, 10, 500, true, NULL, 'NEAR official testnet JSON-RPC. Enable the matching profile only when native and NEP-141 test funds are ready.', '2026-06-28 10:45:00+08', '2026-06-28 10:45:00+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (226, 'NEAR', 'testnet', 'test2', 'near-testnet-official', 'rpc', 'HTTP_JSON_RPC', 'https://rpc.testnet.near.org', 'NONE', NULL, NULL, NULL, NULL, 10, 500, true, NULL, 'test2 NEAR official testnet JSON-RPC. Enable the matching profile only when native and NEP-141 test funds are ready.', '2026-06-28 10:45:00+08', '2026-06-28 10:45:00+08', NULL, NULL, NULL);
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES (227, 'NEAR', 'mainnet', 'prod', 'near-mainnet-official', 'rpc', 'HTTP_JSON_RPC', 'https://rpc.mainnet.near.org', 'NONE', NULL, NULL, NULL, NULL, 10, 500, true, NULL, 'NEAR official mainnet JSON-RPC. Enable the matching profile only after production risk review and monitoring are ready.', '2026-06-28 10:45:00+08', '2026-06-28 10:45:00+08', NULL, NULL, NULL);
-
--- PublicNode WebSocket primary + HTTPS/gRPC failover baseline (17 supported chains).
--- Existing HTTP mainnet PublicNode entries (id=22..28) become priority=20 HTTPS fallbacks behind WS priority=10.
-UPDATE "public"."chain_rpc_node" SET "priority" = 20, "min_request_interval_ms" = 200, "remark" = COALESCE("remark", '') || ' (HTTPS fallback behind WS)' WHERE "id" IN (22, 23, 24, 25, 26, 27, 28);
-UPDATE "public"."chain_rpc_node" SET "priority" = 20 WHERE "id" = 29;
-
--- Mainnet (prod): EVM (11 chains) WS primary + HTTP fallback (for newly added EVM chains)
-INSERT INTO "public"."chain_rpc_node" ("id", "chain", "network", "environment", "node_label", "purpose", "connection_type", "rpc_url", "auth_type", "auth_header_name", "api_key_ref", "username_ref", "password_ref", "priority", "min_request_interval_ms", "enabled", "renewal_due_at", "remark", "created_at", "updated_at", "api_key", "username", "password") VALUES
-    (228, 'ETH', 'mainnet', 'prod', 'publicnode-eth-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://ethereum-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Ethereum mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (229, 'BNB', 'mainnet', 'prod', 'publicnode-bnb-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://bsc-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode BNB Chain mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (230, 'POLYGON', 'mainnet', 'prod', 'publicnode-polygon-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://polygon-bor-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Polygon mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (231, 'ARBITRUM', 'mainnet', 'prod', 'publicnode-arbitrum-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://arbitrum-one-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Arbitrum One WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (232, 'OPTIMISM', 'mainnet', 'prod', 'publicnode-optimism-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://optimism-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Optimism mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (233, 'BASE', 'mainnet', 'prod', 'publicnode-base-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://base-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Base mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (234, 'AVAX_C', 'mainnet', 'prod', 'publicnode-avax-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://avalanche-c-chain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Avalanche C-Chain mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (235, 'LINEA', 'mainnet', 'prod', 'publicnode-linea-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://linea-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Linea mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (236, 'LINEA', 'mainnet', 'prod', 'publicnode-linea-mainnet-http', 'rpc', 'HTTP_JSON_RPC', 'https://linea-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 20, 200, true, NULL, 'PublicNode Linea mainnet HTTPS fallback RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (237, 'SCROLL', 'mainnet', 'prod', 'publicnode-scroll-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://scroll-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Scroll mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (238, 'SCROLL', 'mainnet', 'prod', 'publicnode-scroll-mainnet-http', 'rpc', 'HTTP_JSON_RPC', 'https://scroll-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 20, 200, true, NULL, 'PublicNode Scroll mainnet HTTPS fallback RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (239, 'UNICHAIN', 'mainnet', 'prod', 'publicnode-unichain-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://unichain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Unichain mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (240, 'UNICHAIN', 'mainnet', 'prod', 'publicnode-unichain-mainnet-http', 'rpc', 'HTTP_JSON_RPC', 'https://unichain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 20, 200, true, NULL, 'PublicNode Unichain mainnet HTTPS fallback RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (241, 'HYPEREVM', 'mainnet', 'prod', 'publicnode-hyperevm-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://hyperliquid-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode HyperEVM mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (242, 'HYPEREVM', 'mainnet', 'prod', 'publicnode-hyperevm-mainnet-http', 'rpc', 'HTTP_JSON_RPC', 'https://hyperliquid-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 20, 200, true, NULL, 'PublicNode HyperEVM mainnet HTTPS fallback RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    -- Mainnet (prod): Solana & Polkadot Asset Hub WS primary + HTTPS fallback
-    (243, 'SOLANA', 'mainnet', 'prod', 'publicnode-solana-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://solana-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Solana mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (244, 'SOLANA', 'mainnet', 'prod', 'publicnode-solana-mainnet-http', 'rpc', 'HTTP_JSON_RPC', 'https://solana-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 20, 200, true, NULL, 'PublicNode Solana mainnet HTTPS fallback RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (245, 'DOT', 'mainnet', 'prod', 'publicnode-dot-assethub-mainnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://asset-hub-polkadot-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 100, true, NULL, 'PublicNode Polkadot Asset Hub mainnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (246, 'DOT', 'mainnet', 'prod', 'publicnode-dot-assethub-mainnet-http', 'rpc', 'HTTP_JSON_RPC', 'https://asset-hub-polkadot-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 20, 200, true, NULL, 'PublicNode Polkadot Asset Hub mainnet HTTPS fallback RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    -- Mainnet (prod): PublicNode native non-WS protocols (BTC HTTP, TRON gRPC, SUI gRPC, APTOS REST)
-    (247, 'BTC', 'mainnet', 'prod', 'publicnode-btc-mainnet', 'rpc', 'HTTP_JSON_RPC', 'https://bitcoin-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 250, true, NULL, 'PublicNode Bitcoin mainnet JSON-RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (248, 'TRON', 'mainnet', 'prod', 'publicnode-tron-mainnet-grpc', 'rpc', 'GRPC', 'tron-grpc.publicnode.com:443', 'NONE', NULL, NULL, NULL, NULL, 10, 200, true, NULL, 'PublicNode TRON mainnet gRPC fullnode (TronGrid gRPC kept as priority=20 fallback)', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (249, 'SUI', 'mainnet', 'prod', 'publicnode-sui-mainnet-grpc', 'rpc', 'GRPC', 'sui-grpc.publicnode.com:443', 'NONE', NULL, NULL, NULL, NULL, 10, 200, true, NULL, 'PublicNode Sui mainnet gRPC fullnode', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (250, 'APTOS', 'mainnet', 'prod', 'publicnode-aptos-mainnet-rest', 'rpc', 'HTTP_REST', 'https://aptos-rest.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 10, 200, true, NULL, 'PublicNode Aptos mainnet REST fullnode', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    -- Testnet (dev): PublicNode WebSocket primary nodes (existing HTTPS nodes act as failover)
-    (251, 'ETH', 'sepolia', 'dev', 'publicnode-eth-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://ethereum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Ethereum Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (252, 'BNB', 'testnet', 'dev', 'publicnode-bnb-testnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://bsc-testnet-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode BNB Chain testnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (253, 'POLYGON', 'amoy', 'dev', 'publicnode-polygon-amoy-ws', 'rpc', 'WS_JSON_RPC', 'wss://polygon-amoy-bor-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Polygon Amoy WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (254, 'ARBITRUM', 'sepolia', 'dev', 'publicnode-arbitrum-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://arbitrum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Arbitrum Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (255, 'OPTIMISM', 'sepolia', 'dev', 'publicnode-optimism-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://optimism-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Optimism Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (256, 'BASE', 'sepolia', 'dev', 'publicnode-base-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://base-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Base Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (257, 'AVAX_C', 'fuji', 'dev', 'publicnode-avax-fuji-ws', 'rpc', 'WS_JSON_RPC', 'wss://avalanche-fuji-c-chain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Avalanche Fuji C-Chain WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (258, 'LINEA', 'sepolia', 'dev', 'publicnode-linea-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://linea-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Linea Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (259, 'UNICHAIN', 'sepolia', 'dev', 'publicnode-unichain-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://unichain-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 5, 100, true, NULL, 'PublicNode Unichain Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    -- Testnet (test2): PublicNode WebSocket primary nodes
-    (260, 'ETH', 'sepolia', 'test2', 'publicnode-eth-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://ethereum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Ethereum Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (261, 'BNB', 'testnet', 'test2', 'publicnode-bnb-testnet-ws', 'rpc', 'WS_JSON_RPC', 'wss://bsc-testnet-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode BNB Chain testnet WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (262, 'POLYGON', 'amoy', 'test2', 'publicnode-polygon-amoy-ws', 'rpc', 'WS_JSON_RPC', 'wss://polygon-amoy-bor-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Polygon Amoy WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (263, 'ARBITRUM', 'sepolia', 'test2', 'publicnode-arbitrum-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://arbitrum-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Arbitrum Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (264, 'OPTIMISM', 'sepolia', 'test2', 'publicnode-optimism-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://optimism-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Optimism Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (265, 'BASE', 'sepolia', 'test2', 'publicnode-base-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://base-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Base Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (266, 'AVAX_C', 'fuji', 'test2', 'publicnode-avax-fuji-ws', 'rpc', 'WS_JSON_RPC', 'wss://avalanche-fuji-c-chain-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Avalanche Fuji C-Chain WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (267, 'LINEA', 'sepolia', 'test2', 'publicnode-linea-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://linea-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Linea Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL),
-    (268, 'UNICHAIN', 'sepolia', 'test2', 'publicnode-unichain-sepolia-ws', 'rpc', 'WS_JSON_RPC', 'wss://unichain-sepolia-rpc.publicnode.com', 'NONE', NULL, NULL, NULL, NULL, 1, 100, true, NULL, 'test2 PublicNode Unichain Sepolia WebSocket primary RPC', '2026-12-21 14:20:00+08', '2026-12-21 14:20:00+08', NULL, NULL, NULL);
 
 -- Canonical token configuration: explicit networks and one value for each setting.
 -- Official issuer references retained from the baseline (checked 2026-07-21):
@@ -5713,13 +5470,6 @@ SELECT pg_catalog.setval('"public"."chain_profile_id_seq"', 154, true);
 
 
 --
--- Name: chain_rpc_node_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('"public"."chain_rpc_node_id_seq"', 268, true);
-
-
---
 -- Name: monero_transaction_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
@@ -5776,35 +5526,6 @@ ON CONFLICT ("chain", "network") DO UPDATE SET
     "transfer_enabled" = EXCLUDED."transfer_enabled",
     "scan_start_height" = EXCLUDED."scan_start_height",
     "scan_max_blocks_per_run" = EXCLUDED."scan_max_blocks_per_run";
-
-INSERT INTO "public"."chain_rpc_node" ("chain", "network", "environment", "node_label", "purpose",
-                                       "connection_type", "rpc_url", "auth_type", "auth_header_name",
-                                       "priority", "min_request_interval_ms", "enabled", "remark",
-                                       "created_at", "updated_at", "api_key")
-VALUES
-    ('HYPEREVM', 'testnet', 'dev', 'official-hyperevm-testnet', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.hyperliquid-testnet.xyz/evm', 'NONE', NULL, 10, 500, true,
-     'Official HyperEVM testnet JSON-RPC endpoint.',
-     now(), now(), NULL),
-    ('HYPEREVM', 'testnet', 'test2', 'official-hyperevm-testnet', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.hyperliquid-testnet.xyz/evm', 'NONE', NULL, 10, 500, true,
-     'test2 official HyperEVM testnet JSON-RPC endpoint.',
-     now(), now(), NULL),
-    ('HYPEREVM', 'mainnet', 'prod', 'official-hyperevm-mainnet', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.hyperliquid.xyz/evm', 'NONE', NULL, 10, 1000, false,
-     'Production HyperEVM mainnet JSON-RPC endpoint. Keep disabled until mainnet launch checks, monitoring and funding are ready.',
-     now(), now(), NULL)
-ON CONFLICT ("chain", "network", "environment", "purpose", "node_label") DO UPDATE SET
-    "connection_type" = EXCLUDED."connection_type",
-    "rpc_url" = EXCLUDED."rpc_url",
-    "auth_type" = EXCLUDED."auth_type",
-    "auth_header_name" = EXCLUDED."auth_header_name",
-    "api_key" = EXCLUDED."api_key",
-    "priority" = EXCLUDED."priority",
-    "min_request_interval_ms" = EXCLUDED."min_request_interval_ms",
-    "enabled" = EXCLUDED."enabled",
-    "remark" = EXCLUDED."remark",
-    "updated_at" = now();
 
 INSERT INTO "public"."chain_profile" ("chain", "network", "family", "runtime_currency_id", "bip44_coin_type",
                                       "native_symbol", "rpc_url", "explorer_url", "deposit_confirmations",
@@ -5876,46 +5597,7 @@ ON CONFLICT ("chain", "network") DO UPDATE SET
     "scan_start_height" = EXCLUDED."scan_start_height",
     "scan_max_blocks_per_run" = EXCLUDED."scan_max_blocks_per_run";
 
-INSERT INTO "public"."chain_rpc_node" ("chain", "network", "environment", "node_label", "purpose",
-                                       "connection_type", "rpc_url", "auth_type", "auth_header_name",
-                                       "priority", "min_request_interval_ms", "enabled", "remark",
-                                       "created_at", "updated_at", "api_key")
-VALUES
-    ('LINEA', 'sepolia', 'dev', 'official-linea-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.sepolia.linea.build', 'NONE', NULL, 10, 500, true,
-     'Official Linea Sepolia JSON-RPC endpoint.',
-     now(), now(), NULL),
-    ('LINEA', 'sepolia', 'test2', 'official-linea-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.sepolia.linea.build', 'NONE', NULL, 10, 500, true,
-     'test2 official Linea Sepolia JSON-RPC endpoint.',
-     now(), now(), NULL),
-    ('LINEA', 'sepolia', 'test2', 'infura-linea-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://linea-sepolia.infura.io/v3/f18e59cbca624527aea1b3093520f0e8', 'NONE', NULL, 50, 100, true,
-     'test2 Infura Linea Sepolia backup RPC.',
-     now(), now(), NULL),
-    ('LINEA', 'mainnet', 'prod', 'official-linea-mainnet', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.linea.build', 'NONE', NULL, 10, 1000, false,
-     'Production Linea mainnet JSON-RPC endpoint. Enable only after funding and monitoring are ready.',
-     now(), now(), NULL),
-    ('SCROLL', 'sepolia', 'dev', 'official-scroll-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://sepolia-rpc.scroll.io', 'NONE', NULL, 10, 500, true,
-     'Official Scroll Sepolia JSON-RPC endpoint.',
-     now(), now(), NULL),
-    ('SCROLL', 'sepolia', 'test2', 'official-scroll-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://sepolia-rpc.scroll.io', 'NONE', NULL, 10, 500, true,
-     'test2 official Scroll Sepolia JSON-RPC endpoint.',
-     now(), now(), NULL),
-    ('SCROLL', 'sepolia', 'test2', 'publicnode-scroll-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://scroll-sepolia-rpc.publicnode.com', 'NONE', NULL, 50, 500, true,
-     'test2 PublicNode Scroll Sepolia backup RPC.',
-     now(), now(), NULL),
-    ('SCROLL', 'mainnet', 'prod', 'official-scroll-mainnet', 'rpc', 'HTTP_JSON_RPC',
-     'https://rpc.scroll.io', 'NONE', NULL, 10, 1000, false,
-     'Production Scroll mainnet JSON-RPC endpoint. Enable only after funding and monitoring are ready.',
-     now(), now(), NULL),
-    ('UNICHAIN', 'sepolia', 'dev', 'official-unichain-sepolia', 'rpc', 'HTTP_JSON_RPC',
-     'https://sepolia.unichain.org', 'NONE', NULL, 10, 500, true,
-     'Official Unichain Sepolia JSON-RPC endpoint. Public endpoint is rate-limited; use private RPC before heavy scanning.',
+ use private RPC before heavy scanning.',
      now(), now(), NULL),
     ('UNICHAIN', 'sepolia', 'test2', 'official-unichain-sepolia', 'rpc', 'HTTP_JSON_RPC',
      'https://sepolia.unichain.org', 'NONE', NULL, 10, 500, true,
@@ -6003,47 +5685,6 @@ ON CONFLICT ("chain", "network") DO UPDATE SET
     "scan_start_height" = EXCLUDED."scan_start_height",
     "scan_max_blocks_per_run" = EXCLUDED."scan_max_blocks_per_run";
 
-INSERT INTO "public"."chain_rpc_node" ("chain", "network", "environment", "node_label", "purpose",
-                                       "connection_type", "rpc_url", "auth_type", "auth_header_name",
-                                       "priority", "min_request_interval_ms", "enabled", "remark",
-                                       "created_at", "updated_at", "api_key")
-VALUES
-    ('HYPERCORE', 'testnet', 'dev', 'official-hypercore-testnet-info', 'info', 'HTTP_JSON',
-     'https://api.hyperliquid-testnet.xyz', 'NONE', NULL, 10, 500, true,
-     'Official Hyperliquid testnet info API.',
-     now(), now(), NULL),
-    ('HYPERCORE', 'testnet', 'dev', 'official-hypercore-testnet-exchange', 'exchange', 'HTTP_JSON',
-     'https://api.hyperliquid-testnet.xyz', 'NONE', NULL, 10, 500, true,
-     'Official Hyperliquid testnet exchange API.',
-     now(), now(), NULL),
-    ('HYPERCORE', 'testnet', 'test2', 'official-hypercore-testnet-info', 'info', 'HTTP_JSON',
-     'https://api.hyperliquid-testnet.xyz', 'NONE', NULL, 10, 500, true,
-     'test2 official Hyperliquid testnet info API.',
-     now(), now(), NULL),
-    ('HYPERCORE', 'testnet', 'test2', 'official-hypercore-testnet-exchange', 'exchange', 'HTTP_JSON',
-     'https://api.hyperliquid-testnet.xyz', 'NONE', NULL, 10, 500, true,
-     'test2 official Hyperliquid testnet exchange API.',
-     now(), now(), NULL),
-    ('HYPERCORE', 'mainnet', 'prod', 'official-hypercore-mainnet-info', 'info', 'HTTP_JSON',
-     'https://api.hyperliquid.xyz', 'NONE', NULL, 10, 500, false,
-     'Production Hyperliquid info API. Enable only after custody checks and funding are ready.',
-     now(), now(), NULL),
-    ('HYPERCORE', 'mainnet', 'prod', 'official-hypercore-mainnet-exchange', 'exchange', 'HTTP_JSON',
-     'https://api.hyperliquid.xyz', 'NONE', NULL, 10, 500, false,
-     'Production Hyperliquid exchange API. Enable only after custody checks and funding are ready.',
-     now(), now(), NULL)
-ON CONFLICT ("chain", "network", "environment", "purpose", "node_label") DO UPDATE SET
-    "connection_type" = EXCLUDED."connection_type",
-    "rpc_url" = EXCLUDED."rpc_url",
-    "auth_type" = EXCLUDED."auth_type",
-    "auth_header_name" = EXCLUDED."auth_header_name",
-    "api_key" = EXCLUDED."api_key",
-    "priority" = EXCLUDED."priority",
-    "min_request_interval_ms" = EXCLUDED."min_request_interval_ms",
-    "enabled" = EXCLUDED."enabled",
-    "remark" = EXCLUDED."remark",
-    "updated_at" = now();
-
 INSERT INTO "public"."hypercore_token_metadata" ("network", "token_index", "token_id", "name", "sz_decimals",
                                                  "wei_decimals", "is_canonical", "evm_contract", "full_name",
                                                  "created_at", "updated_at")
@@ -6123,18 +5764,7 @@ ON CONFLICT ("chain", "network") DO UPDATE SET
     "scan_start_height" = EXCLUDED."scan_start_height",
     "scan_max_blocks_per_run" = EXCLUDED."scan_max_blocks_per_run";
 
-INSERT INTO "public"."chain_rpc_node" ("chain", "network", "environment", "node_label", "purpose",
-                                       "connection_type", "rpc_url", "auth_type", "auth_header_name",
-                                       "priority", "min_request_interval_ms", "enabled", "remark",
-                                       "created_at", "updated_at", "username", "password")
-VALUES
-    ('XMR', 'regtest', 'dev', 'local-monero-wallet-rpc-funder-regtest', 'faucet', 'WALLET_RPC',
-     'http://127.0.0.1:18090', 'NONE', NULL, 6, 250, true,
-     'Local funder monero-wallet-rpc used only by the non-production XMR regtest faucet.',
-     now(), now(), NULL, NULL),
-    ('XMR', 'regtest', 'dev', 'local-monerod-regtest', 'daemon', 'HTTP_JSON_RPC',
-     'http://127.0.0.1:18081', 'NONE', NULL, 7, 250, true,
-     'Public native XMR network/genesis/scan-anchor reads and regtest mining; wallet files remain in signing nodes.',
+ wallet files remain in signing nodes.',
      now(), now(), NULL, NULL),
     ('XMR', 'regtest', 'test2', 'local-monero-wallet-rpc-funder-regtest', 'faucet', 'WALLET_RPC',
      'http://127.0.0.1:18090', 'DIGEST', NULL, 6, 250, true,
@@ -6165,14 +5795,7 @@ ON CONFLICT ("chain", "network", "environment", "purpose", "node_label") DO UPDA
     "remark" = EXCLUDED."remark",
     "updated_at" = now();
 
-INSERT INTO "public"."chain_rpc_node" ("chain", "network", "environment", "node_label", "purpose",
-                                       "connection_type", "rpc_url", "auth_type", "auth_header_name",
-                                       "priority", "min_request_interval_ms", "enabled", "remark",
-                                       "created_at", "updated_at", "api_key")
-VALUES
-    ('ADA', 'preprod', 'dev', 'cardano-preprod-native', 'rpc', 'GRPC',
-     'https://CHANGE_ME_CARDANO_PREPROD_NATIVE_RPC:443', 'NONE', NULL, 10, 500, false,
-     'Native cardano-node UTxORPC v1beta TLS endpoint; configure genesis-matched node and explicit auth before enabling.',
+ configure genesis-matched node and explicit auth before enabling.',
      now(), now(), NULL),
     ('ADA', 'preprod', 'test2', 'cardano-preprod-native', 'rpc', 'GRPC',
      'https://CHANGE_ME_CARDANO_PREPROD_NATIVE_RPC:443', 'NONE', NULL, 10, 500, false,
@@ -6194,38 +5817,7 @@ ON CONFLICT ("chain", "network", "environment", "purpose", "node_label") DO UPDA
     "remark" = EXCLUDED."remark",
     "updated_at" = now();
 
-INSERT INTO "public"."chain_rpc_node" ("chain", "network", "environment", "node_label", "purpose",
-                                       "connection_type", "rpc_url", "auth_type", "auth_header_name",
-                                       "priority", "min_request_interval_ms", "enabled", "remark",
-                                       "created_at", "updated_at", "api_key")
-VALUES
-    ('DOT', 'westend', 'dev', 'polkadot-westend-assethub-ws', 'rpc', 'WS_RPC',
-     'wss://westend-asset-hub-rpc.polkadot.io', 'NONE', NULL, 10, 250, false,
-     'Official Westend Asset Hub WebSocket node used for DOT, USDT and USDC public reads and externally signed wire.',
-     now(), now(), NULL),
-    ('DOT', 'westend', 'dev', 'dotters-westend-assethub-ws', 'rpc', 'WS_RPC',
-     'wss://asset-hub-westend.dotters.network', 'NONE', NULL, 20, 250, false,
-     'Backup Westend Asset Hub WebSocket node used for DOT, USDT and USDC public reads and externally signed wire.',
-     now(), now(), NULL),
-    ('DOT', 'westend', 'dev', 'local-polkadot-runtime-service', 'runtime', 'HTTP_JSON',
-     'http://127.0.0.1:8787', 'bearer', 'Authorization', 20, 100, false,
-     'Local Polkadot runtime service backed by @polkadot/api. Fill api_key and enable only with the DOT profile during e2e tests.',
-     now(), now(), 'CHANGE_ME_POLKADOT_RUNTIME_API_KEY'),
-    ('DOT', 'westend', 'test2', 'polkadot-westend-assethub-ws', 'rpc', 'WS_RPC',
-     'wss://westend-asset-hub-rpc.polkadot.io', 'NONE', NULL, 10, 250, false,
-     'test2 official Westend Asset Hub WebSocket node used for DOT, USDT and USDC public reads and externally signed wire.',
-     now(), now(), NULL),
-    ('DOT', 'westend', 'test2', 'dotters-westend-assethub-ws', 'rpc', 'WS_RPC',
-     'wss://asset-hub-westend.dotters.network', 'NONE', NULL, 20, 250, false,
-     'test2 backup Westend Asset Hub WebSocket node used for DOT, USDT and USDC public reads and externally signed wire.',
-     now(), now(), NULL),
-    ('DOT', 'westend', 'test2', 'local-polkadot-runtime-service', 'runtime', 'HTTP_JSON',
-     'http://127.0.0.1:8787', 'bearer', 'Authorization', 20, 100, false,
-     'test2 Polkadot runtime service backed by @polkadot/api. Fill api_key and enable only during e2e tests.',
-     now(), now(), 'CHANGE_ME_POLKADOT_RUNTIME_API_KEY'),
-    ('DOT', 'mainnet', 'prod', 'polkadot-assethub-ws', 'rpc', 'WS_RPC',
-     'wss://polkadot-asset-hub-rpc.polkadot.io', 'NONE', NULL, 10, 500, false,
-     'Production official Polkadot Asset Hub WebSocket placeholder; enable only after MPC e2e tests and monitoring are ready.',
+ enable only after MPC e2e tests and monitoring are ready.',
      now(), now(), NULL),
     ('DOT', 'mainnet', 'prod', 'dotters-polkadot-assethub-ws', 'rpc', 'WS_RPC',
      'wss://asset-hub-polkadot.dotters.network', 'NONE', NULL, 20, 500, false,
@@ -6246,32 +5838,6 @@ ON CONFLICT ("chain", "network", "environment", "purpose", "node_label") DO UPDA
     "enabled" = EXCLUDED."enabled",
     "remark" = EXCLUDED."remark",
     "updated_at" = now();
-
--- Safety guard: seeded RPC rows with placeholder URLs or credentials must stay disabled
--- until the target environment stores real provider values in the database.
-UPDATE "public"."chain_rpc_node"
-   SET "enabled" = false,
-       "updated_at" = now()
- WHERE "enabled" = true
-   AND (
-        upper(coalesce("rpc_url", '')) LIKE '%CHANGE_ME%'
-     OR upper(coalesce("api_key", '')) LIKE '%CHANGE_ME%'
-     OR upper(coalesce("username", '')) LIKE '%CHANGE_ME%'
-     OR upper(coalesce("password", '')) LIKE '%CHANGE_ME%'
-     OR upper(coalesce("rpc_url", '')) LIKE '%YOUR_%'
-     OR upper(coalesce("api_key", '')) LIKE '%YOUR_%'
-     OR upper(coalesce("username", '')) LIKE '%YOUR_%'
-     OR upper(coalesce("password", '')) LIKE '%YOUR_%'
-     OR upper(coalesce("rpc_url", '')) LIKE '%REPLACE_ME%'
-     OR upper(coalesce("api_key", '')) LIKE '%REPLACE_ME%'
-     OR upper(coalesce("username", '')) LIKE '%REPLACE_ME%'
-     OR upper(coalesce("password", '')) LIKE '%REPLACE_ME%'
-     OR upper(coalesce("rpc_url", '')) LIKE '%TODO_%'
-     OR upper(coalesce("api_key", '')) LIKE '%TODO_%'
-     OR upper(coalesce("username", '')) LIKE '%TODO_%'
-     OR upper(coalesce("password", '')) LIKE '%TODO_%'
-   );
-
 
 --
 -- PostgreSQL database dump complete

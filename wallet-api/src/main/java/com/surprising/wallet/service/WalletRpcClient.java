@@ -1,6 +1,6 @@
 package com.surprising.wallet.service;
 
-import com.surprising.wallet.chain.rpc.JsonRpcWebSocketPool;
+import com.surprising.wallet.common.rpc.JsonRpcWebSocketPool;
 import com.surprising.wallet.common.chain.ChainRpcNode;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;

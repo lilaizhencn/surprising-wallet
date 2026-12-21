@@ -37,7 +37,7 @@ public final class MpcAptosBusinessNativeProbe {
         require("http".equals(endpoint.getScheme()) && "127.0.0.1".equals(endpoint.getHost()) && endpoint.toString().equals(fixture.path("endpoint").asText()),"Aptos business requires isolated loopback fixture chain");
         var profiles=new ChainProfileRepository(jdbc);var profile=profiles.findAccountByChain("APTOS").orElseThrow();
         jdbc.update("update chain_profile set chain_id=4,withdraw_confirmations=1,deposit_confirmations=1,scan_batch_size=100,withdraw_enabled=true,scan_enabled=true,collection_enabled=true,transfer_enabled=true where chain='APTOS' and enabled");
-        var realRpc=new AptosRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));require(realRpc.chainId()==4,"Aptos fixture cannot use public-chain funds");var rpc=spy(realRpc);
+        var realRpc=new AptosRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));require(realRpc.chainId()==4,"Aptos fixture cannot use public-chain funds");var rpc=spy(realRpc);
         var custody=MpcSigningNativeProbe.addresses(jdbc,signing,nodes,(DataSourceTransactionManager)manager);var addresses=new ChainAddressRepository(jdbc);
         UUID actor=jdbc.queryForObject("select id from custody_tenant_user where tenant_id=? limit 1",UUID.class,tenant);
         var principal=new CustodyPrincipal(CustodyPrincipal.ActorType.TENANT_USER,actor,tenant,"native-mpc-probe","TENANT_ADMIN",Set.of("*"));

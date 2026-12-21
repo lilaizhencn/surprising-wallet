@@ -18,6 +18,11 @@ spring:
   application:
     # Spring 应用名，用于日志、指标和未来配置中心标识。
     name: wallet-api
+  config:
+    import:
+      - classpath:chain-rpc.yaml
+      - optional:file:./chain-rpc.yaml
+      - optional:file:${SW_CHAIN_RPC_CONFIG:}
   lifecycle:
     # 为任务池、数据库、PostgreSQL / PGMQ 和 HTTP 服务的有序关闭预留时间。
     timeout-per-shutdown-phase: 60s
@@ -62,10 +67,6 @@ sw:
     env:
       # 当前环境标识；用于 RPC 节点筛选和生产网络保护。
       name: ${SW_APP_ENV:test2}
-  rpc:
-    provider:
-      # 单条链在同一 RPC provider 下的最大并发请求数（按 provider+chain+network 隔离）。
-      max-concurrent-requests: ${SW_RPC_MAX_CONCURRENT_REQUESTS:4}
   warning:
     # 告警联系人；填写值班手机号或通知系统接收标识。
     contacts: "13261645368"

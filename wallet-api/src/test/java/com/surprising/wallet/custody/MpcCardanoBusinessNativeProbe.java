@@ -46,7 +46,7 @@ public final class MpcCardanoBusinessNativeProbe {
         var profiles = new ChainProfileRepository(jdbc); var profile = profiles.findAccountByChain("ADA").orElseThrow();
         jdbc.update("update chain_rpc_node set enabled=false where chain='ADA'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('ADA',?,'mpc-test','mpc-cardano-business','rpc',?,0)",profile.getNetwork(),endpoint.toString());
-        var real = new CardanoRpcClient(profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2)); var rpc = spy(real);
+        var real = new CardanoRpcClient(profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper())); var rpc = spy(real);
         require(fixture.path("genesisHash").asText().equals(HEX.formatHex(real.genesis().getGenesis().toByteArray())),"Cardano business native genesis differs");
         var tokenInfo = admin(descriptor,"info");
         for (String symbol : List.of("USDT","USDC")) jdbc.update("update token_config set enabled=true,collect_enabled=true,decimals=6,contract_address=? where chain='ADA' and network=? and symbol=?",tokenInfo.path("units").path(symbol).asText(),profile.getNetwork(),symbol);

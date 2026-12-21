@@ -5,10 +5,10 @@ import com.surprising.wallet.common.chain.AccountChainProfile;
 import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.common.chain.EvmFeeModel;
 import com.surprising.wallet.common.chain.EvmGasPolicy;
+import com.surprising.wallet.common.rpc.ChainRpcRegistry;
 import com.surprising.wallet.chain.signing.MpcNodes;
 import com.surprising.wallet.repository.ChainAssetRepository;
 import com.surprising.wallet.repository.ChainProfileRepository;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.repository.TokenConfigRepository;
 import com.surprising.wallet.service.WalletEnvironmentPolicy;
 import com.surprising.wallet.service.WalletRpcPolicy;
@@ -38,7 +38,7 @@ public class WalletStartupValidator implements ApplicationRunner {
     private final ChainProfileRepository chainProfileRepository;
     private final ChainAssetRepository chainAssetRepository;
     private final TokenConfigRepository tokenConfigRepository;
-    private final ChainRpcNodeRepository chainRpcNodeRepository;
+    private final ChainRpcRegistry chainRpcRegistry;
 
     /** 运行时开关配置，核验任务总开关与链级开关。 */
     private final WalletRuntimeConfigService runtimeConfigService;
@@ -297,10 +297,9 @@ public class WalletStartupValidator implements ApplicationRunner {
                 profile.getChain(),
                 profile.getNetwork(),
                 !chainProfileRepository.findAccountByChain(profile.getChain()).map(configuredNetworkProfile -> tokenConfigRepository.listDefinitions(profile.getChain(), configuredNetworkProfile.getNetwork())).orElse(List.of()).isEmpty())) {
-            List<ChainRpcNode> purposeNodes = chainRpcNodeRepository.listRuntimeNodes(
+            List<ChainRpcNode> purposeNodes = chainRpcRegistry.enabledNodes(
                     profile.getChain(),
                     profile.getNetwork(),
-                    environmentName,
                     purpose == null ? "rpc" : purpose);
             if (purposeNodes.isEmpty()) {
                 throw new IllegalStateException(
@@ -367,7 +366,10 @@ public class WalletStartupValidator implements ApplicationRunner {
 
         for (AccountChainProfile profile : chainProfileRepository.listProfiles(false)) {
             List<ChainRpcNode> nodes = Boolean.TRUE.equals(profile.getEnabled())
-                    ? chainRpcNodeRepository.listRuntimeNodes(profile.getChain(), profile.getNetwork(), environmentName, null)
+                    ? chainRpcRegistry.listByChain(profile.getChain(), profile.getNetwork()).stream()
+                            .filter(n -> Boolean.TRUE.equals(n.getEnabled())
+                                    && chainRpcRegistry.matchesEnvironment(n, environmentName))
+                            .toList()
                     : List.of();
             if (!Boolean.TRUE.equals(profile.getEnabled())) {
                 log.warn("chain disabled: {}/{}", profile.getChain(), profile.getNetwork());

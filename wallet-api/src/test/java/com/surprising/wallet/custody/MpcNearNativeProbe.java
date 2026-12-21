@@ -30,7 +30,7 @@ public final class MpcNearNativeProbe {
         var profiles=new ChainProfileRepository(jdbc);var profile=profiles.findAccountByChain("NEAR").orElseThrow();
         jdbc.update("update chain_rpc_node set enabled=false where chain='NEAR'");
         jdbc.update("insert into chain_rpc_node(chain,network,environment,node_label,purpose,rpc_url,min_request_interval_ms) values ('NEAR',?,'mpc-test','mpc-near','rpc',?,0)",profile.getNetwork(),endpoint.toString());
-        var rpc=new NearRpcClient(json,profiles,new ChainRpcNodeService(new ChainRpcNodeRepository(jdbc),"mpc-test",2));var status=rpc.status();
+        var rpc=new NearRpcClient(json,profiles,com.surprising.wallet.service.ChainRpcNodeService.forNodes("mpc-test", java.util.List.of(), new tools.jackson.databind.ObjectMapper()));var status=rpc.status();
         require("mpc-localnet-2134".equals(status.path("chain_id").asText()) && fixture.path("genesisHash").asText().equals(status.path("genesis_hash").asText()),"NEAR fixture genesis identity differs");
         long validity=rpc.genesisConfig().path("transaction_validity_period").asLong();require(validity>0,"NEAR reference validity period is absent");
         long id=jdbc.queryForObject("select chain_address_id from custody_address where tenant_id=? and chain='NEAR' and subject='native-customer'",Long.class,tenant);

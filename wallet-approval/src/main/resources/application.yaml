@@ -14,6 +14,11 @@ server:
     include-message: never
     include-stacktrace: never
 spring:
+  config:
+    import:
+      - classpath:chain-rpc.yaml
+      - optional:file:./chain-rpc.yaml
+      - optional:file:${SW_CHAIN_RPC_CONFIG:}
   jackson:
     deserialization:
       fail-on-unknown-properties: true

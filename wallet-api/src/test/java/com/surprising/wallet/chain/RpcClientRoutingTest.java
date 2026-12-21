@@ -5,7 +5,6 @@ import com.surprising.wallet.chain.aptos.AptosRpcClient;
 import com.surprising.wallet.chain.hypercore.HyperCoreApiClient;
 import com.surprising.wallet.chain.ton.TonApiClient;
 import com.surprising.wallet.chain.ton.TonCenterClient;
-import com.surprising.wallet.repository.ChainRpcNodeRepository;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -60,11 +59,14 @@ class RpcClientRoutingTest {
 
     @Test void hyperCoreUsesNextConfiguredNodeWhenTheFirstNodeRejectsTheRequest() throws Exception {
         String base = start();
-        var repository = mock(ChainRpcNodeRepository.class);
-        when(repository.listRuntimeNodes("HYPERCORE", "test", "dev", "info")).thenReturn(List.of(
-                node("HYPERCORE", base + "/bad"), node("HYPERCORE", base + "/good")));
+        var bad = node("HYPERCORE", base + "/bad");
+        bad.setPurpose("info");
+        bad.setPriority(10);
+        var good = node("HYPERCORE", base + "/good");
+        good.setPurpose("info");
+        good.setPriority(20);
         var client = new HyperCoreApiClient(json, profiles("HYPERCORE"),
-                new ChainRpcNodeService(repository, "dev", 1));
+                ChainRpcNodeService.forNodes("dev", List.of(bad, good), json));
         assertEquals("ok", client.postInfo(json.createObjectNode().put("type", "test")).path("status").asText());
         assertEquals(List.of("/bad/info", "/good/info"), requests.stream().map(Request::path).toList());
     }
