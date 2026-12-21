@@ -21,6 +21,8 @@ Icons are loaded from each project's official website favicon. Every icon and ne
 <th>Supported networks</th>
 <th>Native coin (Symbol)</th>
 <th>Fee / Gas coin</th>
+<th>USDT status</th>
+<th>USDC status</th>
 </tr>
 </thead>
 <tbody>
@@ -29,153 +31,209 @@ Icons are loaded from each project's official website favicon. Every icon and ne
 <td><a href="https://bitcoin.org/"><img src="https://www.google.com/s2/favicons?domain=bitcoin.org&amp;sz=32" alt="BTC" width="20" height="20"></a> Bitcoin</td>
 <td>Bitcoin (<code>BTC</code>)</td>
 <td><code>BTC</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td><a href="https://litecoin.org/"><img src="https://www.google.com/s2/favicons?domain=litecoin.org&amp;sz=32" alt="LTC" width="20" height="20"></a> Litecoin</td>
 <td>Litecoin (<code>LTC</code>)</td>
 <td><code>LTC</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td><a href="https://dogecoin.com/"><img src="https://www.google.com/s2/favicons?domain=dogecoin.com&amp;sz=32" alt="DOGE" width="20" height="20"></a> Dogecoin</td>
 <td>Dogecoin (<code>DOGE</code>)</td>
 <td><code>DOGE</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td><a href="https://bitcoincash.org/"><img src="https://www.google.com/s2/favicons?domain=bitcoincash.org&amp;sz=32" alt="BCH" width="20" height="20"></a> Bitcoin Cash</td>
 <td>Bitcoin Cash (<code>BCH</code>)</td>
 <td><code>BCH</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td rowspan="13"><strong>EVM and EVM L2</strong></td>
 <td><a href="https://ethereum.org/"><img src="https://www.google.com/s2/favicons?domain=ethereum.org&amp;sz=32" alt="ETH" width="20" height="20"></a> Ethereum (L1)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>Native (ERC-20)</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://www.bnbchain.org/"><img src="https://www.google.com/s2/favicons?domain=www.bnbchain.org&amp;sz=32" alt="BNB" width="20" height="20"></a> BNB Smart Chain (L1)</td>
 <td>BNB (<code>BNB</code>)</td>
 <td><code>BNB</code></td>
+<td>Bridged (Binance-Peg)</td>
+<td>Bridged (Binance-Peg)</td>
 </tr>
 <tr>
 <td><a href="https://polygon.technology/"><img src="https://www.google.com/s2/favicons?domain=polygon.technology&amp;sz=32" alt="Polygon" width="20" height="20"></a> Polygon PoS (L1)</td>
 <td>Polygon Ecosystem Token (<code>POL</code>)</td>
 <td><code>POL</code></td>
+<td>USDT0</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://arbitrum.io/"><img src="https://www.google.com/s2/favicons?domain=arbitrum.io&amp;sz=32" alt="Arbitrum" width="20" height="20"></a> Arbitrum One (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>USDT0</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://www.optimism.io/"><img src="https://www.google.com/s2/favicons?domain=www.optimism.io&amp;sz=32" alt="Optimism" width="20" height="20"></a> OP Mainnet (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>USDT0</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://base.org/"><img src="https://www.google.com/s2/favicons?domain=base.org&amp;sz=32" alt="Base" width="20" height="20"></a> Base (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>Bridged</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://www.avax.network/"><img src="https://www.google.com/s2/favicons?domain=www.avax.network&amp;sz=32" alt="Avalanche C-Chain" width="20" height="20"></a> Avalanche C-Chain (L1)</td>
 <td>Avalanche (<code>AVAX</code>)</td>
 <td><code>AVAX</code></td>
+<td>Native (ERC-20)</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://hyperliquid.xyz/"><img src="https://www.google.com/s2/favicons?domain=hyperliquid.xyz&amp;sz=32" alt="HyperEVM" width="20" height="20"></a> HyperEVM (L1)</td>
 <td>Hyperliquid (<code>HYPE</code>)</td>
 <td><code>HYPE</code></td>
+<td>USDT0</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://linea.build/"><img src="https://www.google.com/s2/favicons?domain=linea.build&amp;sz=32" alt="Linea" width="20" height="20"></a> Linea (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>Bridged</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://scroll.io/"><img src="https://www.google.com/s2/favicons?domain=scroll.io&amp;sz=32" alt="Scroll" width="20" height="20"></a> Scroll (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>Bridged</td>
+<td>Bridged (Circle Standard)</td>
 </tr>
 <tr>
 <td><a href="https://www.unichain.org/"><img src="https://www.google.com/s2/favicons?domain=www.unichain.org&amp;sz=32" alt="Unichain" width="20" height="20"></a> Unichain (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>USDT0</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://www.okx.com/xlayer"><img src="https://www.google.com/s2/favicons?domain=okx.com&amp;sz=32" alt="X Layer" width="20" height="20"></a> X Layer (L2)</td>
 <td>OKB (<code>OKB</code>)</td>
 <td><code>OKB</code></td>
+<td>USDT0</td>
+<td>Native (ERC-20)</td>
 </tr>
 <tr>
 <td><a href="https://docs.robinhood.com/"><img src="https://www.google.com/s2/favicons?domain=docs.robinhood.com&amp;sz=32" alt="Robinhood Chain" width="20" height="20"></a> Robinhood Chain (L2)</td>
 <td>Ether (<code>ETH</code>)</td>
 <td><code>ETH</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td><strong>Hyperliquid</strong></td>
 <td><a href="https://hyperliquid.xyz/"><img src="https://www.google.com/s2/favicons?domain=hyperliquid.xyz&amp;sz=32" alt="HyperCore" width="20" height="20"></a> HyperCore</td>
 <td>USD Coin (<code>USDC</code>)</td>
 <td>Gasless (spot transfer)</td>
+<td>Not issued</td>
+<td>Native (Spot quote)</td>
 </tr>
 <tr>
 <td><strong>TRON</strong></td>
 <td><a href="https://tron.network/"><img src="https://www.google.com/s2/favicons?domain=tron.network&amp;sz=32" alt="TRON" width="20" height="20"></a> TRON</td>
 <td>TRON (<code>TRX</code>)</td>
 <td><code>TRX</code> (Bandwidth / Energy)</td>
+<td>Native (TRC-20)</td>
+<td>Discontinued</td>
 </tr>
 <tr>
 <td><strong>XRP Ledger</strong></td>
 <td><a href="https://xrpl.org/"><img src="https://www.google.com/s2/favicons?domain=xrpl.org&amp;sz=32" alt="XRP" width="20" height="20"></a> XRP Ledger</td>
 <td>XRP (<code>XRP</code>)</td>
 <td><code>XRP</code></td>
+<td>Not issued</td>
+<td>Native (Issued Currency)</td>
 </tr>
 <tr>
 <td><strong>Solana</strong></td>
 <td><a href="https://solana.com/"><img src="https://www.google.com/s2/favicons?domain=solana.com&amp;sz=32" alt="Solana" width="20" height="20"></a> Solana</td>
 <td>Solana (<code>SOL</code>)</td>
 <td><code>SOL</code></td>
+<td>Native (SPL)</td>
+<td>Native (SPL)</td>
 </tr>
 <tr>
 <td><strong>TON</strong></td>
 <td><a href="https://ton.org/"><img src="https://www.google.com/s2/favicons?domain=ton.org&amp;sz=32" alt="TON" width="20" height="20"></a> TON</td>
 <td>Toncoin (<code>TON</code>)</td>
 <td><code>TON</code></td>
+<td>Native (Jetton)</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td><strong>Aptos</strong></td>
 <td><a href="https://aptosfoundation.org/"><img src="https://www.google.com/s2/favicons?domain=aptosfoundation.org&amp;sz=32" alt="Aptos" width="20" height="20"></a> Aptos</td>
 <td>Aptos (<code>APT</code>)</td>
 <td><code>APT</code></td>
+<td>Native (Fungible Asset)</td>
+<td>Native (Fungible Asset)</td>
 </tr>
 <tr>
 <td><strong>Sui</strong></td>
 <td><a href="https://sui.io/"><img src="https://www.google.com/s2/favicons?domain=sui.io&amp;sz=32" alt="Sui" width="20" height="20"></a> Sui</td>
 <td>Sui (<code>SUI</code>)</td>
 <td><code>SUI</code></td>
+<td>Bridged</td>
+<td>Native (Coin)</td>
 </tr>
 <tr>
 <td><strong>Cardano</strong></td>
 <td><a href="https://cardano.org/"><img src="https://www.google.com/s2/favicons?domain=cardano.org&amp;sz=32" alt="Cardano" width="20" height="20"></a> Cardano</td>
 <td>Cardano (<code>ADA</code>)</td>
 <td><code>ADA</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 <tr>
 <td><strong>Polkadot</strong></td>
 <td><a href="https://polkadot.com/"><img src="https://www.google.com/s2/favicons?domain=polkadot.com&amp;sz=32" alt="Polkadot" width="20" height="20"></a> Polkadot</td>
 <td>Polkadot (<code>DOT</code>)</td>
 <td><code>DOT</code></td>
+<td>Native (Asset Hub #1984)</td>
+<td>Native (Asset Hub #1337)</td>
 </tr>
 <tr>
 <td><strong>NEAR</strong></td>
 <td><a href="https://near.org/"><img src="https://www.google.com/s2/favicons?domain=near.org&amp;sz=32" alt="NEAR" width="20" height="20"></a> NEAR</td>
 <td>NEAR Protocol (<code>NEAR</code>)</td>
 <td><code>NEAR</code></td>
+<td>Native (NEP-141)</td>
+<td>Native (NEP-141)</td>
 </tr>
 <tr>
 <td><strong>Monero</strong></td>
 <td><a href="https://www.getmonero.org/"><img src="https://www.google.com/s2/favicons?domain=www.getmonero.org&amp;sz=32" alt="Monero" width="20" height="20"></a> Monero</td>
 <td>Monero (<code>XMR</code>)</td>
 <td><code>XMR</code></td>
+<td>Not issued</td>
+<td>Not issued</td>
 </tr>
 </tbody>
 </table>
