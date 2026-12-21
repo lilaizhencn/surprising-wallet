@@ -64,8 +64,8 @@ sw:
       name: ${SW_APP_ENV:test2}
   rpc:
     provider:
-      # 单个 RPC provider 的最大并发请求数；测试环境保守设为 1。
-      max-concurrent-requests: 1
+      # 单条链在同一 RPC provider 下的最大并发请求数（按 provider+chain+network 隔离）。
+      max-concurrent-requests: ${SW_RPC_MAX_CONCURRENT_REQUESTS:4}
   warning:
     # 告警联系人；填写值班手机号或通知系统接收标识。
     contacts: "13261645368"

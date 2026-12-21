@@ -35,7 +35,7 @@ import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthSendTransaction;
-import org.web3j.protocol.http.HttpService;
+import org.web3j.protocol.Web3jService;
 import org.web3j.utils.Numeric;
 import static com.surprising.wallet.chain.evm.Evm7702RpcClient.chainBlockTimestamp;
 import static com.surprising.wallet.chain.evm.Evm7702RpcClient.delegationCode;
@@ -156,8 +156,8 @@ public class Evm7702WithdrawalWorkflowService {
         if (attempts.isEmpty()) {
             return;
         }
-        HttpService http = rpc.http(profile);
-        Web3j web3j = Web3j.build(http);
+        Web3jService service = rpc.service(profile);
+        Web3j web3j = Web3j.build(service);
         try {
             for (EvmBroadcastAttempt attempt : attempts) {
                 recoverUnknownAttempt(web3j, profile, attempt);
@@ -226,14 +226,14 @@ public class Evm7702WithdrawalWorkflowService {
         var operation=Evm7702WithdrawalCoordinator.operation(batch);
         boolean rawCommitted=false;
         try {
-            HttpService http=rpc.http(profile);Web3j web3j=Web3j.build(http);
+            Web3jService service=rpc.service(profile);Web3j web3j=Web3j.build(service);
             try {
                 if(mpc.plan(operation).isEmpty()) {
                     var preparation=prepare(web3j,profile,batch);
                     coordinator.reserveSigningPlan(batch,preparation,preparation.rpcPendingNonce());
                 }
                 var preparation=mpc.preparation(operation,Evm7702PayoutPayload.class);
-                if(mpc.outer(operation).isEmpty())prepareOuter(web3j,http,profile,batch,preparation);
+                if(mpc.outer(operation).isEmpty())prepareOuter(web3j,service,profile,batch,preparation);
                 mpc.signOuter(operation);
                 var signed=coordinator.persistSignedAttempt(batch);rawCommitted=true;
                 EthSendTransaction sent=broadcastFence.withPayoutBroadcastPermit(batch.tenantId(),
@@ -257,12 +257,12 @@ public class Evm7702WithdrawalWorkflowService {
     }
 
     public void confirm(AccountChainProfile profile) {
-        HttpService http = rpc.http(profile);
-        Web3j web3j = Web3j.build(http);
+        Web3jService service = rpc.service(profile);
+        Web3j web3j = Web3j.build(service);
         try {
             BigInteger latest = send(() -> web3j.ethBlockNumber().send().getBlockNumber());
             for (Evm7702WithdrawalCoordinator.PendingBatch batch : listPendingBatches(profile.getChain(), profile.getNetwork(), 100)) {
-                Optional<EvmTransactionReceipt> found = send(() -> rpc.transactionReceipt(http, batch.txHash()));
+                Optional<EvmTransactionReceipt> found = send(() -> rpc.transactionReceipt(service, batch.txHash()));
                 if (found.isEmpty() || found.get().getBlockNumber() == null) {
                     continue;
                 }
@@ -357,7 +357,7 @@ public class Evm7702WithdrawalWorkflowService {
         return new Evm7702PayoutPayload(config.chainId(),pending,quote.maxPriorityFeePerGas(),quote.maxFeePerGas(),latest.getGasLimit(),batch.hotChainAddress(),authorization,request);
     }
 
-    private void prepareOuter(Web3j web3j,HttpService http,AccountChainProfile profile,Evm7702WithdrawalCoordinator.Batch batch,Evm7702PayoutPayload payload) throws Exception {
+    private void prepareOuter(Web3j web3j,Web3jService http,AccountChainProfile profile,Evm7702WithdrawalCoordinator.Batch batch,Evm7702PayoutPayload payload) throws Exception {
         var operation=Evm7702WithdrawalCoordinator.operation(batch);var plan=mpc.plan(operation).orElseThrow();
         byte[] publicKey=mpc.publicKey(payload.authority(),batch.chain());var authorizations=new ArrayList<AuthorizationTuple>();
         if(payload.authorization()!=null)authorizations.add(MpcEvm7702Codec.authorization(payload.authorization(),publicKey,mpc.signature(operation,

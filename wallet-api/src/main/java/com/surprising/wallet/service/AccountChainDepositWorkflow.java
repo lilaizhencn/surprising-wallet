@@ -141,8 +141,7 @@ public class AccountChainDepositWorkflow {
         long start = scanStart(profile, latest, "native-evm", "erc20-evm");
         long end = Math.min(latest, start + scanBatch(profile) - 1L);
         for (long height = start; height <= end; height++) {
-            evmDepositScanner.scanAndCreditNative(chainType, height);
-            evmDepositScanner.scanAndCreditErc20(chainType, height);
+            evmDepositScanner.scanAndCreditBlock(chainType, height, latest);
         }
     }
 

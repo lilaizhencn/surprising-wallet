@@ -33,7 +33,7 @@ import org.web3j.protocol.core.methods.request.Transaction;
 import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.EthSendTransaction;
-import org.web3j.protocol.http.HttpService;
+import org.web3j.protocol.Web3jService;
 import org.web3j.utils.Numeric;
 
 /**
@@ -351,10 +351,10 @@ public class EvmAccountTransactionService {
 
     private <T> T withWeb3(AccountChainProfile profile, Web3Request<T> request) {
         return rpcNodeService.withFailover(profile.getChain(), profile.getNetwork(), node -> {
-            HttpService http = httpServices.create(node.getRpcUrl(), rpcNodeService.authHeaders(node));
-            Web3j web3j = Web3j.build(http);
+            Web3jService service = httpServices.createService(node.getRpcUrl(), rpcNodeService.authHeaders(node));
+            Web3j web3j = Web3j.build(service);
             try {
-                return request.apply(web3j, http);
+                return request.apply(web3j, service);
             } catch (RuntimeException e) {
                 throw e;
             } catch (Exception e) {
@@ -413,7 +413,7 @@ public class EvmAccountTransactionService {
 
     @FunctionalInterface
     private interface Web3Request<T> {
-        T apply(Web3j web3j, HttpService http) throws Exception;
+        T apply(Web3j web3j, Web3jService service) throws Exception;
     }
 
 }

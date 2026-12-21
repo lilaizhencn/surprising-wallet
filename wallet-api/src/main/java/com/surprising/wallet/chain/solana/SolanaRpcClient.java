@@ -5,9 +5,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
+import com.surprising.wallet.chain.rpc.JsonRpcWebSocketPool;
 import com.surprising.wallet.common.chain.ChainRpcNode;
 import com.surprising.wallet.service.ChainRpcNodeService;
 import com.surprising.wallet.repository.ChainProfileRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -19,17 +21,19 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.net.ssl.SSLContext;
 
 /**
- * Solana JSON-RPC 客户端，通过 HTTP POST 与 Solana 节点交互。
+ * Solana JSON-RPC 客户端，支持 WebSocket 长连接多路复用与 HTTP POST 故障转移。
  *
  * <p>封装了 Solana RPC 常用 API（getSlot、getBalance、getTransaction、sendTransaction、
  * getSignaturesForAddress、getTokenAccountsByOwner 等），支持：
  * <ul>
- *   <li>节点故障转移（{@link ChainRpcNodeService#withFailover}）</li>
- *   <li>自动重试（最多 6 次，含 429 限流退避）</li>
+ *   <li>{@code ws://}/{@code wss://} 节点自动走 {@link JsonRpcWebSocketPool} 持久化长连接</li>
+ *   <li>节点故障转移（{@link ChainRpcNodeService#withFailover}，支持主 WS + 备 HTTPS）</li>
+ *   <li>自动重试（HTTP 最多 6 次含 429 退避，WS 最多 3 次瞬断重试后切备节点）</li>
  *   <li>TLS 1.2 安全连接</li>
  * </ul>
  *
@@ -57,11 +61,21 @@ public class SolanaRpcClient {
     /** RPC 节点故障转移服务 */
     private final ChainRpcNodeService rpcNodeService;
 
+    /** 持久化 WebSocket JSON-RPC 连接池 */
+    private final Optional<JsonRpcWebSocketPool> wsPool;
+
     public SolanaRpcClient(ObjectMapper objectMapper, ChainProfileRepository profiles,
-                            ChainRpcNodeService rpcNodeService) {
+                           ChainRpcNodeService rpcNodeService) {
+        this(objectMapper, profiles, rpcNodeService, Optional.empty());
+    }
+
+    @Autowired
+    public SolanaRpcClient(ObjectMapper objectMapper, ChainProfileRepository profiles,
+                           ChainRpcNodeService rpcNodeService, Optional<JsonRpcWebSocketPool> wsPool) {
         this.objectMapper = objectMapper;
         this.profiles = profiles;
         this.rpcNodeService = rpcNodeService;
+        this.wsPool = wsPool == null ? Optional.empty() : wsPool;
         this.httpClient = buildHttpClient();
     }
     /**
@@ -209,23 +223,59 @@ public class SolanaRpcClient {
                 .path("value").path("amount").asLong();
     }
     public JsonNode call(String method, List<?> params) {
+        String network = profiles.findAccountByChain(CHAIN)
+                .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
+                .getNetwork();
+        return rpcNodeService.withFailover(CHAIN, network, node -> {
+            if (ChainRpcNodeService.isWebSocketUrl(node.getRpcUrl())) {
+                return executeWebSocket(method, params, node);
+            }
+            return executeHttp(method, params, node);
+        });
+    }
+
+    private JsonNode executeWebSocket(String method, List<?> params, ChainRpcNode node) {
+        JsonRpcWebSocketPool pool = wsPool.orElseGet(() -> new JsonRpcWebSocketPool(objectMapper));
+        boolean ownedPool = wsPool.isEmpty();
+        try {
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                try {
+                    JsonNode body = pool.call(node.getRpcUrl(), rpcNodeService.authHeaders(node), method, params);
+                    if (body.hasNonNull("error")) {
+                        throw new IllegalStateException("Solana RPC " + method + " failed: " + body.get("error"));
+                    }
+                    return body.get("result");
+                } catch (IOException e) {
+                    if (attempt == 3) {
+                        throw new IllegalStateException("Solana WS RPC IO failed for " + method, e);
+                    }
+                    Thread.sleep(attempt * 500L);
+                }
+            }
+            throw new IllegalStateException("Solana WS RPC retry loop exhausted for " + method);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Solana WS RPC interrupted for " + method, e);
+        } finally {
+            if (ownedPool) {
+                pool.close();
+            }
+        }
+    }
+
+    private JsonNode executeHttp(String method, List<?> params, ChainRpcNode node) {
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("jsonrpc", "2.0");
         payload.put("id", requestId.incrementAndGet());
         payload.put("method", method);
         payload.set("params", objectMapper.valueToTree(params));
+        String requestBody;
         try {
-            String requestBody = objectMapper.writeValueAsString(payload);
-            String network = profiles.findAccountByChain(CHAIN)
-                    .orElseThrow(() -> new IllegalStateException("missing enabled chain_profile for " + CHAIN))
-                    .getNetwork();
-            return rpcNodeService.withFailover(CHAIN, network,
-                    node -> execute(method, requestBody, node.getRpcUrl(), node));
+            requestBody = objectMapper.writeValueAsString(payload);
         } catch (JacksonException e) {
-            throw new IllegalStateException("Solana RPC serialization/IO failed for " + method, e);
+            throw new IllegalStateException("Solana RPC serialization failed for " + method, e);
         }
-    }
-    private JsonNode execute(String method, String requestBody, String rpcUrl, ChainRpcNode node) {
+        String rpcUrl = node.getRpcUrl();
         try {
             for (int attempt = 1; attempt <= 6; attempt++) {
                 try {

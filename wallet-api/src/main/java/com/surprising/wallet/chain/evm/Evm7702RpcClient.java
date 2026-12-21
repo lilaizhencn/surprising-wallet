@@ -15,6 +15,7 @@ import org.web3j.abi.datatypes.generated.Uint256;
 import org.web3j.crypto.AuthorizationTuple;
 import org.web3j.crypto.Hash;
 import org.web3j.protocol.Web3j;
+import org.web3j.protocol.Web3jService;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.Request;
 import org.web3j.protocol.core.Response;
@@ -39,17 +40,26 @@ public class Evm7702RpcClient {
     private final EvmHttpServiceFactory httpServices;
 
     public HttpService http(AccountChainProfile profile) {
+        ChainRpcNode node = primaryNode(profile);
+        return httpServices.create(node.getRpcUrl(), nodes.authHeaders(node));
+    }
+
+    public Web3jService service(AccountChainProfile profile) {
+        ChainRpcNode node = primaryNode(profile);
+        return httpServices.createService(node.getRpcUrl(), nodes.authHeaders(node));
+    }
+
+    private ChainRpcNode primaryNode(AccountChainProfile profile) {
         List<ChainRpcNode> configured = nodes.enabledNodes(profile.getChain(), profile.getNetwork(), "rpc");
         if (configured.isEmpty()) {
             throw new IllegalStateException("no enabled RPC node for " + profile.getChain() + "/" + profile.getNetwork());
         }
-        ChainRpcNode node = configured.getFirst();
-        return httpServices.create(node.getRpcUrl(), nodes.authHeaders(node));
+        return configured.getFirst();
     }
 
-    public Optional<EvmTransactionReceipt> transactionReceipt(HttpService http, String txHash) throws Exception {
+    public Optional<EvmTransactionReceipt> transactionReceipt(Web3jService service, String txHash) throws Exception {
         EvmTransactionReceipt.RpcResponse response = new Request<>(
-                "eth_getTransactionReceipt", List.of(txHash), http, EvmTransactionReceipt.RpcResponse.class).send();
+                "eth_getTransactionReceipt", List.of(txHash), service, EvmTransactionReceipt.RpcResponse.class).send();
         if (response.hasError()) {
             throw new IllegalStateException("eth_getTransactionReceipt failed: " + response.getError().getMessage());
         }
@@ -62,7 +72,7 @@ public class Evm7702RpcClient {
     }
 
     public BigInteger estimateGas(
-            HttpService http, String from, String to, String data, BigInteger priority,
+            Web3jService service, String from, String to, String data, BigInteger priority,
             BigInteger maxFee, List<AuthorizationTuple> authorizations) throws Exception {
         Map<String, Object> tx = new LinkedHashMap<>();
         tx.put("from", from);
@@ -78,7 +88,7 @@ public class Evm7702RpcClient {
             tx.put("authorizationList", authorizations.stream().map(this::authorizationJson).toList());
         }
         QuantityResponse response = new Request<>(
-                "eth_estimateGas", List.of(tx), http, QuantityResponse.class).send();
+                "eth_estimateGas", List.of(tx), service, QuantityResponse.class).send();
         if (response.hasError()) {
             throw new IllegalStateException("eth_estimateGas failed: " + response.getError().getMessage());
         }

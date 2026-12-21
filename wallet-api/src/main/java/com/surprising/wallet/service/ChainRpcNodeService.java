@@ -53,7 +53,7 @@ public class ChainRpcNodeService {
 
     public ChainRpcNodeService(ChainRpcNodeRepository repository,
                                @Value("${sw.app.env.name:dev}") String environmentName,
-                               @Value("${sw.rpc.provider.max-concurrent-requests:1}") int maxConcurrentRequestsPerProvider) {
+                               @Value("${sw.rpc.provider.max-concurrent-requests:4}") int maxConcurrentRequestsPerProvider) {
         this.repository = repository;
         this.environmentName = environmentName;
         this.maxConcurrentRequestsPerProvider = maxConcurrentRequestsPerProvider;
@@ -166,13 +166,13 @@ public class ChainRpcNodeService {
      * @return 请求结果
      */
     public <T> T withProviderLimit(ChainRpcNode node, ProviderLimitedRequest<T> request) throws Exception {
-        String providerKey = providerKey(node);
+        String scopeKey = scopeKey(node);
         Semaphore limiter = providerLimiters.computeIfAbsent(
-                providerKey,
+                scopeKey,
                 ignored -> new Semaphore(Math.max(1, maxConcurrentRequestsPerProvider), true));
-        acquireProviderPermit(providerKey, limiter);
+        acquireProviderPermit(scopeKey, limiter);
         try {
-            throttle(providerKey, node);
+            throttle(scopeKey, node);
             return request.execute();
         } finally {
             limiter.release();
@@ -268,6 +268,15 @@ public class ChainRpcNodeService {
             throw new IllegalStateException("RPC rate limit sleep interrupted", e);
         }
     }
+    /** 判断 RPC URL 是否为 WebSocket 协议（{@code ws://} 或 {@code wss://}）。 */
+    public static boolean isWebSocketUrl(String rpcUrl) {
+        if (rpcUrl == null || rpcUrl.isBlank()) {
+            return false;
+        }
+        String trimmed = rpcUrl.trim().toLowerCase(Locale.ROOT);
+        return trimmed.startsWith("ws://") || trimmed.startsWith("wss://");
+    }
+
     /** 截断 RPC 错误响应体用于日志输出（最多 500 字符）。 */
     public static String abbreviate(String value) {
         if (value == null || value.isBlank()) {
@@ -278,6 +287,19 @@ public class ChainRpcNodeService {
     private static String trim(String value) {
         return value == null ? "" : value.trim();
     }
+    /**
+     * 按 {@code (provider, chain, network)} 维度隔离限流，避免多条链共用同一供应商（如 PublicNode）时全局串行阻塞。
+     */
+    static String scopeKey(ChainRpcNode node) {
+        String base = providerKey(node);
+        String chain = trim(node.getChain()).toLowerCase(Locale.ROOT);
+        String network = trim(node.getNetwork()).toLowerCase(Locale.ROOT);
+        if (chain.isBlank() && network.isBlank()) {
+            return base;
+        }
+        return base + ":" + chain + ":" + network;
+    }
+
     private static String providerKey(ChainRpcNode node) {
         String fromLabel = providerFromText(node.getNodeLabel());
         if (!fromLabel.isBlank()) {

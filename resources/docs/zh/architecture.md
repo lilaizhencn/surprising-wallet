@@ -13,7 +13,7 @@
 | `wallet-api/controller`、`filter`、`exception` | HTTP 校验、身份、响应和异常映射 |
 | `wallet-api/job/{deposit,withdraw,custody,collection,devfaucet}` | 调度、节流、防并发与异常隔离 |
 | `wallet-api/service` | 业务用例、事务与资金状态编排 |
-| `wallet-api/chain`、`coordinator`、`gateway` | 链 RPC、固定交易编码、回执核验和链流程协调 |
+| `wallet-api/chain`、`coordinator`、`gateway` | 链 RPC（含 `JsonRpcWebSocketPool` 持久化多路复用 WS 长连接池与 HTTP/gRPC 故障转移）、固定交易编码、回执核验和链流程协调 |
 | `wallet-api/repository` | 一个 Repository 对应一张业务表 |
 | `wallet-api/config`、`bootstrap/ApiComponents` | MVC、数据源、运行时和唯一 API 应用组件 |
 | `common/queue` | PGMQ 扩展表适配；不查询钱包业务表 |

@@ -249,7 +249,7 @@ public class EvmAssetRecoveryChainGateway {
     }
     private <T> T withWeb3(AccountChainProfile profile, Web3Request<T> request) {
         return rpcNodes.withFailover(profile.getChain(), profile.getNetwork(), node -> {
-            Web3j web3j = Web3j.build(httpServices.create(node.getRpcUrl(), rpcNodes.authHeaders(node)));
+            Web3j web3j = Web3j.build(httpServices.createService(node.getRpcUrl(), rpcNodes.authHeaders(node)));
             try {
                 return request.apply(web3j);
             } catch (RuntimeException e) {
